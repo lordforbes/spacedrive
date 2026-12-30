@@ -1,3 +1,10 @@
+> **Independent DA storage preview:** work on this branch targets an Apple
+> Silicon Mac release for local folders, mounted NAS shares and locally synced
+> cloud folders. It is still under verification. See
+> [the preview guide](docs/fork/USING-THE-MAC-PREVIEW.md) and
+> [release gates](docs/fork/mac-storage-release.md). The upstream project
+> description and its installer below refer to official Spacedrive builds.
+
 <p align="center">
   <img src=".github/logo.png" alt="Spacedrive" width="120" height="120" />
 </p>

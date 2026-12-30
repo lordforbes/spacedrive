@@ -1,5 +1,18 @@
 # Project Status
 
+## Independent DA fork work
+
+`feature/mac-storage-sources` starts from upstream `628114d17c17`. The user
+approved a first Mac release for local folders, mounted NAS shares and locally
+synced cloud folders. Direct provider connections follow later.
+
+Source addition, session-backed browsing and independent packaging are implemented.
+Native library/binary tests and a disposable local two-source daemon test pass.
+The packaged UI and real SMB gate are still being checked; this is not released.
+See [release gates](docs/fork/mac-storage-release.md) for current evidence and limits.
+
+The upstream historical register follows.
+
 > Last updated: 2026-12-04
 > Code baseline: `02d68eb`
 > Branch of record: `main` (fast-forwarded from `sources` on 2026-10-05)

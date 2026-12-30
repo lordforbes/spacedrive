@@ -1,0 +1,49 @@
+{
+  "baseline": "628114d17c1789bdcccabf1991c5f14793d921a4",
+  "scope": "Apple Silicon Mac storage-browser preview",
+  "native_tests": {
+    "passed": 176,
+    "ignored": 3,
+    "detail": "175 library/binary tests, plus the new picker-cancel/retry regression; sidebar suite rerun: 15 passed"
+  },
+  "local_daemon_acceptance": {
+    "passed": true,
+    "checks": [
+      "two roots",
+      "duplicate registration",
+      "invalid paths",
+      "library search",
+      "directory browsing",
+      "file resolution",
+      "restart persistence",
+      "unchanged source bytes",
+      "catalogs stay in library"
+    ]
+  },
+  "smb_acceptance": {
+    "passed": false,
+    "state": "interrupted",
+    "detail": "macOS filesystem calls stalled on the disposable SMB mount before daemon startup; administrator cleanup requested"
+  },
+  "ui_review": {
+    "state": "incomplete",
+    "observed": [
+      "independent bundle launched",
+      "library connects",
+      "native folder picker opens",
+      "cancel returns to app"
+    ],
+    "remaining": [
+      "complete add-and-browse flow",
+      "search and reopen from packaged UI"
+    ]
+  },
+  "core_wire_contract": {
+    "state": "building"
+  },
+  "distribution": {
+    "state": "not released",
+    "signing": "local ad-hoc",
+    "notarized": false
+  }
+}

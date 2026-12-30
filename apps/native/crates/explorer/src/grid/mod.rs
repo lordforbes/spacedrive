@@ -18,10 +18,10 @@ use std::rc::Rc;
 
 use gpui::{
 	canvas, div, prelude::FluentBuilder as _, px, uniform_list, AnyElement, App, AppContext as _,
-	Bounds, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
-	ParentElement as _, PinchEvent, Pixels, Point, Render, ScrollStrategy, SharedString,
-	StatefulInteractiveElement as _, Styled as _, Subscription, TouchPhase,
-	UniformListScrollHandle, Window,
+	Bounds, ClickEvent, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement,
+	MouseButton, ParentElement as _, PinchEvent, Pixels, Point, Render, ScrollStrategy,
+	SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, TouchPhase,
+	UniformListScrollHandle, WeakEntity, Window,
 };
 
 use sd_native_model::{
@@ -34,6 +34,11 @@ use crate::ViewGeometry;
 
 pub use card::{format_bytes, FileCard};
 pub use layout::GridLayout;
+
+#[derive(Clone, Debug)]
+pub enum GridEvent {
+	OpenFile(sd_native_services::wire::SdPath),
+}
 
 pub struct GridView<S: RowSource> {
 	source: Entity<S>,
@@ -50,6 +55,8 @@ pub struct GridView<S: RowSource> {
 	pinch: Option<(f32, Pinch)>,
 	_subscriptions: Vec<Subscription>,
 }
+
+impl<S: RowSource> EventEmitter<GridEvent> for GridView<S> {}
 
 impl<S: RowSource> GridView<S> {
 	pub fn new(
@@ -171,6 +178,7 @@ impl<S: RowSource> GridView<S> {
 /// What one frame's rows draw from.
 #[derive(Clone)]
 struct Frame<S: RowSource> {
+	view: WeakEntity<GridView<S>>,
 	source: Entity<S>,
 	session: Entity<ExplorerSession>,
 	selection: Entity<Selection>,
@@ -225,6 +233,7 @@ impl<S: RowSource> Frame<S> {
 		let (id, is_dir, path) = (row.id, row.is_dir, row.sd_path.clone());
 		let (selection, session) = (self.selection.clone(), self.session.clone());
 		let right_selection = self.selection.clone();
+		let view = self.view.clone();
 		cell.on_click(move |event: &ClickEvent, _, cx| {
 			cx.stop_propagation();
 			let multi = event.modifiers().secondary();
@@ -237,6 +246,9 @@ impl<S: RowSource> Frame<S> {
 				}
 				cx.notify();
 			});
+			if double && !is_dir && !multi {
+				let _ = view.update(cx, |_, cx| cx.emit(GridEvent::OpenFile(path.clone())));
+			}
 			if double && is_dir && !multi {
 				let mode = ExplorerMode::Browse(path.clone());
 				session.update(cx, |session, cx| session.navigate(mode, cx));
@@ -281,6 +293,7 @@ impl<S: RowSource> Render for GridView<S> {
 			self.source.read(cx).len(),
 		);
 		let frame = Frame {
+			view: cx.entity().downgrade(),
 			source: self.source.clone(),
 			session: self.session.clone(),
 			selection: self.selection.clone(),
@@ -291,9 +304,10 @@ impl<S: RowSource> Render for GridView<S> {
 			"explorer-grid",
 			self.layout.rows(),
 			move |lines, window, cx| {
-				// Once SD-120 adds `RowSource::request`, ask the source for
-				// the rows in view here:
-				// `frame.source.read(cx).request(first..last)`.
+				let columns = frame.layout.cols();
+				let first = lines.start * columns;
+				let last = (lines.end * columns).min(frame.layout.len);
+				frame.source.read(cx).request(first..last);
 				lines.map(|line| frame.row(line, window, cx)).collect()
 			},
 		)

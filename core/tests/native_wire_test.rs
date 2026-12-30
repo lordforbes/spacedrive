@@ -1679,3 +1679,34 @@ fn tag_commands_decode() {
 	assert_eq!(legacy.path, "");
 	assert_eq!(legacy.icon, None);
 }
+
+#[test]
+fn native_track_source_uses_the_existing_wire_contract() {
+	use sd_core::ops::sources::track::{TrackSourceInput, TrackSourceOutput};
+	let input = native::TrackSourceInput::metadata_only("/Volumes/Archive".into());
+	let core: TrackSourceInput = agree(&input);
+	assert_eq!(
+		<TrackSourceInput as Wire>::METHOD,
+		native::TrackSourceInput::METHOD
+	);
+	assert_eq!(
+		core.overrides.placement,
+		Some(sd_core::ops::indexing::sources::StorePlacement::InLibrary)
+	);
+	assert_eq!(core.overrides.identify_content, Some(false));
+	let core = TrackSourceOutput {
+		id: Uuid::new_v4(),
+		root: core.path,
+		name: "Archive".into(),
+		volume_uuid: None,
+		whole_volume: false,
+		settings: Default::default(),
+		store_path: None,
+		catalog_reused: false,
+		job_id: Some(Uuid::new_v4()),
+	};
+	let output: native::TrackSourceOutput = decode(&core);
+	assert_eq!(output.id, core.id);
+	assert_eq!(output.root, core.root);
+	assert_eq!(output.job_id, core.job_id);
+}

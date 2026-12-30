@@ -238,6 +238,15 @@ impl ExplorerSession {
 		self.moved(cx);
 	}
 
+	/// Stop reading a library when its window is unbound. Keep navigation
+	/// history, but release listings and event subscriptions owned by it.
+	pub fn disconnect(&mut self, cx: &mut Context<Self>) {
+		self.link = None;
+		self.source = None;
+		self.search = None;
+		cx.notify();
+	}
+
 	/// Go to `mode`, pushing the current place onto the back stack.
 	pub fn navigate(&mut self, mode: ExplorerMode, cx: &mut Context<Self>) {
 		if self.history.push(&mut self.mode, mode) {

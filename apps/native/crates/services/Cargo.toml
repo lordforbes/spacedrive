@@ -23,6 +23,7 @@ tracing     = { workspace = true }
 uuid        = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
+tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "test-util"] }
 
 # Inherits [workspace.lints].

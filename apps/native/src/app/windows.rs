@@ -172,12 +172,14 @@ impl LibraryWindow {
 	/// handle's clients and `library`.
 	fn install_context(&mut self, library: Option<Uuid>, window: &Window, cx: &mut App) {
 		self.installed = library;
-		WindowCx {
+		let context = WindowCx {
 			clients: AppState::get(cx).handle.clients(),
 			library_id: library,
 			events: self.events.clone(),
-		}
-		.install(window, cx);
+		};
+		context.clone().install(window, cx);
+		self.shell
+			.update(cx, |shell, cx| shell.set_window_context(context, cx));
 	}
 
 	/// Follow the app's connection and library list.
@@ -299,26 +301,6 @@ impl Render for LibraryWindow {
 								.text_size(theme.text_sm)
 								.child("Reconnecting to Spacedrive…"),
 						),
-				)
-			})
-			.when(!self.recent.is_empty(), |root| {
-				root.child(
-					div()
-						.absolute()
-						.bottom(px(22.0))
-						.right(px(22.0))
-						.flex()
-						.flex_col()
-						.gap(px(2.0))
-						.px(px(10.0))
-						.py(px(8.0))
-						.rounded(theme.radius_lg)
-						.border_1()
-						.border_color(theme.app_line)
-						.bg(theme.app_box)
-						.text_color(theme.ink_dull)
-						.text_size(theme.text_sm)
-						.children(self.recent.iter().cloned()),
 				)
 			})
 	}

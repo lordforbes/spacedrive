@@ -21,7 +21,7 @@ use crate::wire::{
 	DirectoryListingInput, DirectoryListingOutput, EntryKind, File, FileCopyInput, FileDeleteInput,
 	FileRenameInput, FileSearchOutput, JobReceipt, Layout, LibraryInfo, PaginationInfo, SdPath,
 	SearchFilesInput, SearchScope, SidebarLayout, SourceInfo, SystemFolder, Tag,
-	ThumbRequestOutput, UnapplyTagsOutput, Volume,
+	ThumbRequestOutput, TrackSourceInput, TrackSourceOutput, UnapplyTagsOutput, Volume,
 };
 
 #[derive(Default)]
@@ -400,6 +400,59 @@ impl FileOpsClient for MemoryClient {
 
 #[async_trait]
 impl SidebarClient for MemoryClient {
+	async fn track_source(
+		&self,
+		_library: Uuid,
+		input: TrackSourceInput,
+	) -> anyhow::Result<TrackSourceOutput> {
+		if !input.path.is_absolute() {
+			anyhow::bail!("Source root must be an absolute path");
+		}
+		let mut state = self.lock();
+		if !state.online {
+			anyhow::bail!("the daemon is not answering");
+		}
+		let root = input.path.to_string_lossy().into_owned();
+		if let Some(existing) = state
+			.sources
+			.iter()
+			.find(|source| source.root.as_ref() == Some(&root))
+		{
+			return Ok(TrackSourceOutput {
+				id: existing.id,
+				root: input.path,
+				name: existing.name.clone(),
+				job_id: None,
+			});
+		}
+		let id = state.id();
+		let name = input.name.unwrap_or_else(|| {
+			input
+				.path
+				.file_name()
+				.unwrap_or(input.path.as_os_str())
+				.to_string_lossy()
+				.into_owned()
+		});
+		state.sources.push(SourceInfo {
+			id,
+			name: name.clone(),
+			data_type: "filesystem".into(),
+			adapter_id: None,
+			item_count: 0,
+			status: "idle".into(),
+			root: Some(root),
+			volume_uuid: None,
+			attached: true,
+		});
+		Ok(TrackSourceOutput {
+			id,
+			root: input.path,
+			name,
+			job_id: None,
+		})
+	}
+
 	async fn system_folders(&self, _library: Uuid) -> anyhow::Result<Vec<SystemFolder>> {
 		self.answer(|state| Ok(state.system_folders.clone()))
 	}
@@ -927,5 +980,24 @@ mod tests {
 		assert_eq!(copy["move_files"], true);
 		assert_eq!(copy["copy_method"], "Auto");
 		assert_eq!(copy["on_conflict"], serde_json::Value::Null);
+	}
+}
+
+#[cfg(test)]
+mod source_add_tests {
+	use super::*;
+	#[tokio::test]
+	async fn adding_a_source_reuses_its_registration_and_rejects_relative_paths() {
+		let memory = MemoryClient::online(Vec::new());
+		let library = Uuid::from_u128(1);
+		let input = TrackSourceInput::metadata_only("/Volumes/NAS archive".into());
+		let first = memory.track_source(library, input.clone()).await.unwrap();
+		let second = memory.track_source(library, input).await.unwrap();
+		assert_eq!(first.id, second.id);
+		assert_eq!(memory.sources(library).await.unwrap().len(), 1);
+		assert!(memory
+			.track_source(library, TrackSourceInput::metadata_only("relative".into()))
+			.await
+			.is_err());
 	}
 }

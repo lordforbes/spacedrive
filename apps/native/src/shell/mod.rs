@@ -24,7 +24,7 @@ use gpui::{
 use sd_native_explorer::search::SearchField;
 use sd_native_explorer::ExplorerPane;
 use sd_native_inspector::InspectorPanel;
-use sd_native_model::{ExplorerMode, ExplorerSession};
+use sd_native_model::{session::SessionLink, ExplorerMode, ExplorerSession, WindowCx};
 use sd_native_quickpreview::QuickPreviewLayer;
 use sd_native_sidebar::Sidebar;
 use sd_native_topbar::TopBar;
@@ -66,6 +66,8 @@ struct Mounts {
 }
 
 pub struct Shell {
+	session: Entity<ExplorerSession>,
+	serving: Option<sd_native_services::Uuid>,
 	connection: Entity<ConnectionState>,
 	mounts: Mounts,
 	focus: FocusHandle,
@@ -89,12 +91,14 @@ impl Shell {
 			quick_preview: QuickPreviewLayer::build(cx),
 		};
 		mounts.sidebar.update(cx, |sidebar, cx| {
-			sidebar.set_session(session, cx);
+			sidebar.set_session(session.clone(), cx);
 			if sd_native_platform::chrome().transparent_titlebar {
 				sidebar.set_top_inset(layout::NAV_PADDING_TOP_UNDER_CHROME, cx);
 			}
 		});
 		Shell {
+			session,
+			serving: None,
 			connection,
 			mounts,
 			focus: cx.focus_handle(),
@@ -104,6 +108,23 @@ impl Shell {
 	/// A shell over `connection`, as its own entity.
 	pub fn build(connection: Entity<ConnectionState>, cx: &mut App) -> Entity<Shell> {
 		cx.new(|cx| Shell::new(connection, cx))
+	}
+
+	/// Bind when the window installs its context, rather than from render:
+	/// session observers must run outside the parent's paint transaction.
+	pub fn set_window_context(&mut self, context: WindowCx, cx: &mut Context<Self>) {
+		if self.serving == context.library_id {
+			return;
+		}
+		self.serving = context.library_id;
+		self.session.update(cx, |session, cx| {
+			if let Some(link) = SessionLink::from_window(&context, None) {
+				session.connect(link, cx);
+			} else {
+				session.disconnect(cx);
+			}
+		});
+		cx.notify();
 	}
 
 	pub fn connection(&self) -> &Entity<ConnectionState> {
@@ -200,4 +221,47 @@ fn workspace(state: &ConnectionState, mounts: &Mounts, cx: &App) -> impl IntoEle
 						.child(mounts.inspector.clone()),
 				),
 		)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use gpui::TestAppContext;
+	use sd_native_model::adapters::dir::DaemonRuntime;
+	use sd_native_services::memory::MemoryClient;
+	use sd_native_services::{Clients, Uuid};
+	use std::sync::Arc;
+	use tokio::sync::broadcast;
+
+	#[gpui::test]
+	fn installing_a_window_context_connects_the_session_before_render(cx: &mut TestAppContext) {
+		cx.update(|cx| {
+			let executor = cx.background_executor().clone();
+			cx.set_global(DaemonRuntime(Arc::new(move |call| {
+				executor.spawn(call).detach()
+			})));
+		});
+		let state = cx.new(|_| ConnectionState::Looking);
+		let shell = cx.update(|cx| Shell::build(state, cx));
+		let memory = Arc::new(MemoryClient::online(Vec::new()));
+		let context = WindowCx {
+			clients: Clients::from_one(memory),
+			library_id: Some(Uuid::from_u128(5)),
+			events: broadcast::channel(8).0,
+		};
+		shell.update(cx, |shell, cx| {
+			shell.set_window_context(context.clone(), cx)
+		});
+		cx.run_until_parked();
+		shell.read_with(cx, |shell, cx| {
+			assert!(shell.session.read(cx).source().is_some())
+		});
+		let mut closed = context;
+		closed.library_id = None;
+		shell.update(cx, |shell, cx| shell.set_window_context(closed, cx));
+		cx.run_until_parked();
+		shell.read_with(cx, |shell, cx| {
+			assert!(shell.session.read(cx).source().is_none())
+		});
+	}
 }

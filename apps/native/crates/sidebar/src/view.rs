@@ -23,7 +23,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use uuid::Uuid;
 
 use sd_native_model::{ExplorerMode, ExplorerSession, WindowCx};
-use sd_native_services::wire::{Event, SdPath};
+use sd_native_services::wire::{Event, SdPath, TrackSourceInput};
 use sd_native_services::Clients;
 use sd_native_theme::{ActiveTheme as _, Assets};
 
@@ -50,6 +50,10 @@ pub struct Sidebar {
 	serving: Option<Uuid>,
 	tasks: Vec<Task<()>>,
 	_session_subscription: Option<Subscription>,
+	adding: bool,
+	add_message: Option<String>,
+	add_failed: bool,
+	_add_task: Option<Task<()>>,
 }
 
 impl Sidebar {
@@ -66,6 +70,10 @@ impl Sidebar {
 			serving: None,
 			tasks: Vec::new(),
 			_session_subscription: None,
+			adding: false,
+			add_message: None,
+			add_failed: false,
+			_add_task: None,
 		}
 	}
 
@@ -98,6 +106,9 @@ impl Sidebar {
 			if self.serving.take().is_some() {
 				self.tasks.clear();
 				self.data = SidebarData::default();
+				self._add_task = None;
+				self.adding = false;
+				self.add_message = None;
 			}
 			return;
 		};
@@ -105,6 +116,9 @@ impl Sidebar {
 			return;
 		}
 		self.serving = Some(library);
+		self.adding = false;
+		self.add_message = None;
+		self._add_task = None;
 		// Replacing the tasks drops, and so cancels, the old library's.
 		let clients = wcx.clients.clone();
 		let mut events = wcx.subscribe();
@@ -152,6 +166,122 @@ impl Sidebar {
 				session.navigate(ExplorerMode::Browse(target), cx)
 			});
 		}
+	}
+
+	/// The picker handles local folders and anything macOS has mounted under
+	/// /Volumes, including SMB/NFS and provider folders. Credentials stay with
+	/// Finder/the provider; this flow never asks for a NAS or cloud password.
+	fn add_source(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		if self.adding {
+			return;
+		}
+		let Some(wcx) = WindowCx::get(window, cx).cloned() else {
+			return;
+		};
+		let Some(library) = wcx.library_id else {
+			return;
+		};
+		let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+			files: false,
+			directories: true,
+			multiple: false,
+			prompt: Some("Add folder or mounted drive".into()),
+		});
+		self.adding = true;
+		self.add_failed = false;
+		self.add_message = None;
+		cx.notify();
+		self._add_task = Some(cx.spawn(async move |this, cx| {
+			let picked = match picker.await {
+				Ok(Ok(Some(paths))) => paths.into_iter().next(),
+				Ok(Ok(None)) => None,
+				error => {
+					let _ = this.update(cx, |this, cx| {
+						this.adding = false;
+						this.add_failed = true;
+						this.add_message = Some(format!("Could not open folder picker: {error:?}"));
+						cx.notify();
+					});
+					return;
+				}
+			};
+			let Some(path) = picked else {
+				let _ = this.update(cx, |this, cx| {
+					this.adding = false;
+					cx.notify();
+				});
+				return;
+			};
+			let _ = this.update(cx, |this, cx| {
+				this.add_message = Some("Adding source…".into());
+				cx.notify();
+			});
+			let clients = wcx.clients;
+			let result = spawn_on_runtime(async move {
+				let added = clients
+					.sidebar
+					.track_source(library, TrackSourceInput::metadata_only(path))
+					.await;
+				let data = fetch(clients, library).await;
+				(added, data)
+			})
+			.await;
+			let _ = this.update(cx, |this, cx| {
+				if this.serving != Some(library) {
+					return;
+				}
+				this.adding = false;
+				match result {
+					Ok((Ok(added), data)) => {
+						this.data = data;
+						this.add_failed = false;
+						this.add_message = Some(if added.job_id.is_some() {
+							format!("Added {}. Indexing runs in the background.", added.name)
+						} else {
+							format!("Added {}.", added.name)
+						});
+						if let Some(device) = this.data.current_device() {
+							this.open(
+								SdPath::Physical {
+									device_slug: device.slug.clone(),
+									path: added.root,
+								},
+								cx,
+							);
+						}
+					}
+					Ok((Err(error), data)) => {
+						this.data = data;
+						this.add_failed = true;
+						this.add_message = Some(format!("Could not add source: {error}"));
+					}
+					Err(error) => {
+						this.add_failed = true;
+						this.add_message = Some(format!("Could not add source: {error}"));
+					}
+				}
+				cx.notify();
+			});
+		}));
+	}
+
+	fn source_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+		let theme = cx.theme();
+		let enabled = self.serving.is_some() && !self.adding;
+		let fill = theme.app_hover;
+		div().flex().flex_col().gap(gpui::px(6.0)).py(gpui::px(10.0))
+            .child(div().id("add-storage-source").role(gpui::Role::Button).aria_label("Add folder or drive").px(gpui::px(8.0)).py(gpui::px(6.0))
+                .rounded(gpui::px(6.0)).border_1().border_color(theme.app_line)
+                .text_color(if enabled { theme.sidebar_ink } else { theme.sidebar_ink_faint })
+                .cursor_pointer().hover(move |style| style.bg(fill))
+                .on_click(cx.listener(|this, _, window, cx| this.add_source(window, cx)))
+                .child(if self.adding { "Adding…" } else { "Add folder or drive…" }))
+            .child(div().text_size(gpui::px(11.0)).text_color(theme.sidebar_ink_faint)
+                .child("NAS: connect in Finder (⌘K), then select the mounted share. Cloud: select a locally synced folder. Adds names and metadata; files stay in place."))
+            .children(self.add_message.as_ref().map(|message|
+                div().text_size(gpui::px(11.0))
+                    .text_color(if self.add_failed { theme.status_error } else { theme.sidebar_ink_dull })
+                    .child(message.clone())))
 	}
 
 	fn toggle(&mut self, section: &'static str, cx: &mut Context<Self>) {
@@ -294,6 +424,7 @@ impl Render for Sidebar {
 							.pt(self.top_inset)
 							.pb(NAV_PADDING_BOTTOM)
 							.child(list)
+							.child(self.source_controls(cx))
 							.child(footer(cx)),
 					),
 			)
@@ -721,5 +852,37 @@ mod tests {
 			resource_id: Uuid::from_u128(1),
 		}));
 		assert!(watched(&Event::Refresh));
+	}
+	#[gpui::test]
+	fn cancelling_a_picker_releases_busy_state_and_a_second_add_succeeds(
+		cx: &mut gpui::TestAppContext,
+	) {
+		let client = Arc::new(MemoryClient::online(Vec::new()));
+		let (events, _keep) = tokio::sync::broadcast::channel(16);
+		let (sidebar, mut cx) = mounted(&client, &events, cx);
+		cx.update(|window, cx| sidebar.update(cx, |sidebar, cx| sidebar.add_source(window, cx)));
+		assert!(cx.did_prompt_for_paths());
+		cx.simulate_path_prompt_response(|options| {
+			assert!(options.directories && !options.files && !options.multiple);
+			None
+		});
+		settle(&mut cx, |cx| {
+			sidebar.read_with(cx, |sidebar, _| !sidebar.adding)
+		});
+		assert!(sidebar.read_with(&cx, |sidebar, _| sidebar.data.sources.is_empty()));
+		cx.update(|window, cx| sidebar.update(cx, |sidebar, cx| sidebar.add_source(window, cx)));
+		assert!(cx.did_prompt_for_paths());
+		cx.simulate_path_prompt_response(|_| Some(vec!["/Volumes/NAS archive".into()]));
+		settle(&mut cx, |cx| {
+			sidebar.read_with(cx, |sidebar, _| !sidebar.adding)
+		});
+		sidebar.read_with(&cx, |sidebar, _| {
+			assert_eq!(sidebar.data.sources.len(), 1);
+			assert_eq!(
+				sidebar.data.sources[0].root.as_deref(),
+				Some("/Volumes/NAS archive")
+			);
+			assert!(!sidebar.add_failed);
+		});
 	}
 }

@@ -5934,6 +5934,7 @@ dependencies = [
  "sd-client",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "uuid",

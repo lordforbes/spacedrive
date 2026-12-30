@@ -7,12 +7,18 @@ use super::LiveClient;
 use crate::wire::{
 	Device, Layout, LayoutsListOutput, LayoutsListQueryInput, ListLibraryDevicesInput,
 	ListSourcesInput, SidebarLayout, SidebarLayoutQueryInput, SourceInfo, SystemFolder,
-	SystemFoldersInput, SystemFoldersOutput, Volume, VolumeFilter, VolumeListOutput,
-	VolumeListQueryInput,
+	SystemFoldersInput, SystemFoldersOutput, TrackSourceInput, TrackSourceOutput, Volume,
+	VolumeFilter, VolumeListOutput, VolumeListQueryInput,
 };
 
 #[async_trait]
 pub trait SidebarClient: Send + Sync + 'static {
+	/// Register a filesystem root and queue its first walk, `sources.track`.
+	async fn track_source(
+		&self,
+		library: Uuid,
+		input: TrackSourceInput,
+	) -> anyhow::Result<TrackSourceOutput>;
 	/// Home, Desktop, Documents and the rest, `paths.system_folders`.
 	async fn system_folders(&self, library: Uuid) -> anyhow::Result<Vec<SystemFolder>>;
 	/// Every device, paired ones too, `devices.list`.
@@ -30,6 +36,14 @@ pub trait SidebarClient: Send + Sync + 'static {
 
 #[async_trait]
 impl SidebarClient for LiveClient {
+	async fn track_source(
+		&self,
+		library: Uuid,
+		input: TrackSourceInput,
+	) -> anyhow::Result<TrackSourceOutput> {
+		self.action(&input, Some(library)).await
+	}
+
 	async fn system_folders(&self, library: Uuid) -> anyhow::Result<Vec<SystemFolder>> {
 		let output: SystemFoldersOutput = self.query(&SystemFoldersInput, Some(library)).await?;
 		Ok(output.folders)

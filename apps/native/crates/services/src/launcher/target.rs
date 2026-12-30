@@ -1,7 +1,7 @@
 //! # Which daemon to use
 //!
 //! A packaged test build ships `sd-daemon` beside the app binary, inside a
-//! bundle whose `Info.plist` names `com.spacedrive.native`. A loose
+//! bundle whose `Info.plist` names `com.digitalass.spacedrive`. A loose
 //! `spacedrive-native` next to a built `sd-daemon`, as in a workspace
 //! `target` directory, is not a packaged build and keeps the default daemon. Such a build
 //! runs its own daemon instance against a separate data directory, so trying
@@ -19,9 +19,9 @@ use sd_client::{daemon_beside, daemon_socket_addr, instance_data_dir, DaemonLaun
 use crate::wire;
 
 /// The instance a bundled build runs, which gives it a port of its own.
-const TEST_INSTANCE: &str = "native-test";
+const TEST_INSTANCE: &str = "da-preview";
 
-const BUNDLE_ID: &str = "com.spacedrive.native";
+const BUNDLE_ID: &str = "com.digitalass.spacedrive";
 
 /// The daemon this process talks to, and how to start one.
 pub struct Target {
@@ -110,5 +110,5 @@ fn data_dir_override() -> Option<PathBuf> {
 fn test_data_dir() -> PathBuf {
 	dirs::data_dir()
 		.unwrap_or_default()
-		.join("Spacedrive Native Test")
+		.join("Spacedrive DA Preview")
 }
