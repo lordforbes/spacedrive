@@ -2,9 +2,9 @@
 
 ## Independent DA fork work
 
-The installed `da-mac-v0.1.1` is an optimized, ad-hoc signed Apple Silicon
-preview for local folders, mounted NAS shares and locally synced cloud folders.
-Its real-daemon and authenticated SMB acceptance evidence is retained in
+Version 0.2.0 is installed as an optimized, ad-hoc signed Apple Silicon cloud
+preview. The previous 0.1.1 app and matching data are retained privately for
+rollback. The earlier local-folder and authenticated SMB evidence is retained in
 [the original release gates](docs/fork/mac-storage-release.md).
 
 Active branch `feature/direct-cloud-connections` builds on `5a0caa0416c7`.
@@ -30,8 +30,15 @@ ignored; all three final direct-backend tests passed. The real setup/server/S3
 integration passed (four checks including helper tests), as did the existing
 local-source acceptance against the updated debug daemon. TypeScript regeneration,
 format checks, native lint and final core lint passed. Optimized daemon packaging
-and installed-app acceptance remain in progress.
-The new release is not yet installed or published. The integration fixture is
+and installed-app acceptance passed. Both binaries are arm64 with a macOS 13.0
+minimum. Deep signature verification, archive CRC/SHA-256, executable hashes and
+private-secret exclusion passed. The installed Cloud connections button launches
+the loopback page; the R2 preset and endpoint derivation were verified in the UI.
+The optimized daemon passed the local-source/restart acceptance. Its build commit
+and sealed bundle provenance are `a51d6bf`; the artifact is under
+`dist/release-0.2.0`. No binary has been published externally. Microsoft delegated
+consent is prepared for the owner account, awaiting explicit acceptance with
+organisation-wide consent unchecked. Google API terms approval is still pending. The integration fixture is
 not evidence of live Google, Microsoft, R2 or third-party S3 account access.
 See [cloud implementation and release gates](docs/fork/direct-cloud-connections.md).
 

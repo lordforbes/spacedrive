@@ -42,17 +42,50 @@
   },
   "live_providers": {
     "google": "Pending API terms approval and delegated consent",
-    "microsoft": "Registration complete; delegated consent and access not tested",
+    "microsoft": "Account-only delegated consent prepared; not accepted; organisation-wide checkbox unchecked",
     "r2_s3": "No live credentials supplied; local S3 protocol fixture passed"
   },
   "distribution": {
     "version": "0.2.0",
-    "state": "Optimized native client built; daemon building; not installed or published",
+    "state": "Built, packaged and installed locally; no external binary publication",
     "signing": "ad-hoc",
-    "notarized": false
+    "notarized": false,
+    "revision": "a51d6bff3ac31da0e469bd12dc5db198677489ce",
+    "archive": "Spacedrive-DA-Preview-0.2.0-arm64.zip",
+    "archive_sha256": "2d4284b39a44680485b3854db7981f166ae3defa394e71674454ee878e5e46a1",
+    "architecture": "arm64",
+    "minimum_macos": "13.0",
+    "verification": [
+      "deep strict code signature",
+      "archive CRC and SHA-256",
+      "executable hashes",
+      "private Google secret absent from archive",
+      "private OAuth config directory absent from archive"
+    ],
+    "rollback": "Previous installed app and matching data backed up privately before update"
   },
   "core_clippy": {
     "state": "passed",
     "log": "/tmp/spacedrive-cloud-core-clippy-final.log"
+  },
+  "release_daemon_acceptance": {
+    "passed": 1,
+    "log": "/tmp/spacedrive-cloud-release-acceptance.log",
+    "detail": "Optimized daemon: two local sources, metadata browse, search, opening, restart, unchanged bytes"
+  },
+  "installed_ui": {
+    "state": "passed for setup",
+    "checks": [
+      "Cloud connections button launches local page",
+      "Both private OAuth configurations detected",
+      "R2 preset selects region auto",
+      "32-character test account ID derives R2 endpoint",
+      "Dummy form reset without submission",
+      "OneDrive sign-in reaches delegated consent screen"
+    ],
+    "remaining": [
+      "Actual provider consent and account browsing",
+      "No live R2/S3 keys supplied"
+    ]
   }
 }

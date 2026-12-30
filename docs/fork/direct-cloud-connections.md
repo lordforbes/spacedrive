@@ -3,7 +3,7 @@
 The owner requested NAS, Google Drive, OneDrive, Cloudflare R2 and S3-compatible
 storage, with Digital Assistant owning the OAuth registrations. Branch
 `feature/direct-cloud-connections` follows the installed `da-mac-v0.1.1`.
-The 0.2.0 candidate is not yet installed or published.
+The 0.2.0 preview is installed locally; no binary has been published externally.
 
 ## Implemented
 
@@ -82,16 +82,25 @@ foreign-origin rejection, library isolation, zero object downloads while browsin
 and selected-file-only downloading. Local-source regression acceptance also
 passed. TypeScript regeneration, formatting and native lint passed. License
 notices include a version-pinned upstream MIT supplement for the new OAuth
-dependency. Final core lint passed. Remaining checks are optimized daemon packaging,
-signature/provenance verification and installed-app acceptance. The integration uses local S3 fixtures and cannot certify live
+dependency. Final core lint, optimized daemon packaging and installed-app
+acceptance passed.
+The arm64 client and daemon target macOS 13.0. Signature verification, archive
+CRC/SHA-256, executable hashes, clean build provenance and private-secret exclusion
+passed. The installed Cloud connections button opens the local page; the R2
+preset and endpoint derivation were verified without submitting dummy keys.
+The release daemon passed the existing local-source/restart acceptance. Microsoft
+is at its account-only delegated consent screen, awaiting acceptance; organisation
+consent is unchecked. Google API terms approval is pending. The integration uses
+local S3 fixtures and cannot certify live
 Google/Microsoft/R2/third-party S3 accounts. Live OAuth consent and provider
 access must be recorded separately when authorized and available.
 
 Packaging now accepts a daemon built from this fork; only the CLI remains from
 pinned upstream `628114d17c1789bdcccabf1991c5f14793d921a4`. Private client config
 and tokens must never enter the bundle, source history or public artifacts.
-The earlier 0.1.1 archive and installed app remain the rollback baseline until
-0.2.0 verification completes.
+The earlier 0.1.1 archive plus a private copy of its installed app and matching
+pre-update data remain available for rollback. Restore matching data if returning
+to 0.1.1, which does not implement the new connection format.
 
 ## Sources checked
 

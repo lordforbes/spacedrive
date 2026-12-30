@@ -1,8 +1,8 @@
 > **Independent DA storage preview:** this branch adds direct, read-only
 > Google Drive, OneDrive, Cloudflare R2 and S3-compatible connections to the
 > Apple Silicon Mac preview, alongside local folders and mounted NAS shares.
-> Version 0.2.0 is undergoing release verification; 0.1.1 remains the installed
-> baseline until that completes. See [the preview guide](docs/fork/USING-THE-MAC-PREVIEW.md)
+> Version 0.2.0 is installed as a local preview; live provider consent and
+> account-access verification remain pending owner approval. See [the preview guide](docs/fork/USING-THE-MAC-PREVIEW.md)
 > and [cloud implementation evidence](docs/fork/direct-cloud-connections.md).
 > The upstream description and installer below refer to official builds.
 
