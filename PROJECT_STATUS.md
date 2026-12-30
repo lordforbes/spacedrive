@@ -7,8 +7,10 @@ approved a first Mac release for local folders, mounted NAS shares and locally
 synced cloud folders. Direct provider connections follow later.
 
 Source addition, session-backed browsing and independent packaging are implemented.
-Native library/binary tests and a disposable local two-source daemon test pass.
-The packaged UI and real SMB gate are still being checked; this is not released.
+176 native library/binary tests and 25 core wire-contract tests pass. The
+real-daemon acceptance passes on local sources and authenticated SMB mounted on
+macOS. Packaged UI checks cover browsing, search, file opening, restart and
+disconnection. Version 0.1.0 is an optimized, ad-hoc signed local Mac preview.
 See [release gates](docs/fork/mac-storage-release.md) for current evidence and limits.
 
 The upstream historical register follows.

@@ -27,7 +27,8 @@ def digest(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sidecars", type=Path, required=True, help="verified upstream Spacedrive Native.app")
-    parser.add_argument("--binary", type=Path, default=ROOT / "apps/native/target/debug/spacedrive-native")
+    parser.add_argument("--binary", type=Path, default=ROOT / "apps/native/target/release/spacedrive-native")
+    parser.add_argument("--notices", type=Path, default=ROOT / "dist/dependency-notices")
     parser.add_argument("--out", type=Path, default=ROOT / "dist/da-preview")
     args = parser.parse_args()
     with (args.sidecars / "Contents/Info.plist").open("rb") as stream:
@@ -36,6 +37,8 @@ def main():
         raise SystemExit("Sidecars do not match the pinned upstream baseline; rebuild or validate the new baseline first")
     if not args.binary.is_file():
         raise SystemExit("Build the native binary first")
+    if not (args.notices / "inventory.json").is_file():
+        raise SystemExit("Generate dependency notices before packaging")
     # Verify upstream signatures before copying; never modify the upstream app.
     for name in ("sd-daemon", "sd-cli"):
         subprocess.run(["codesign", "--verify", "--strict", str(args.sidecars / "Contents/MacOS" / name)], check=True)
@@ -52,6 +55,8 @@ def main():
     for name in ("LICENSE", "NOTICE"):
         shutil.copy2(ROOT / name, resources / name)
     shutil.copy2(ROOT / "docs/fork/USING-THE-MAC-PREVIEW.md", resources / "PREVIEW.md")
+    shutil.copytree(args.notices, resources / "ThirdPartyLicenses")
+    shutil.copy2(ROOT / "docs/fork/RELEASE-0.1.0.md", resources / "RELEASE-NOTES.md")
     revision = run("git", "rev-parse", "HEAD")
     info = dict(
         CFBundleName="Spacedrive DA Preview", CFBundleDisplayName="Spacedrive DA Preview",
@@ -71,9 +76,15 @@ def main():
     manifest = dict(
         fork="https://github.com/lordforbes/spacedrive", revision=revision,
         dirty=bool(run("git", "status", "--porcelain")), upstream_sidecars=UPSTREAM,
-        profile="local-preview", architecture=run("lipo", "-archs", str(macos / "spacedrive-native")),
+        profile="release-optimized", architecture=run("lipo", "-archs", str(macos / "spacedrive-native")),
         signing="ad-hoc", notarized=False,
         binaries={p.name: digest(p) for p in macos.iterdir()},
+        source_url=f"https://github.com/lordforbes/spacedrive/tree/{revision}",
+        dependencies="ThirdPartyLicenses/inventory.json",
+        rustc=run("rustc", "--version"),
+        native_minimum_macos="13.0",
+        build_flags=dict(opt_level=2, lto="off", codegen_units=16),
+        native_copyleft_components=["zlog", "ztracing", "ztracing_macro"],
     )
     (resources / "build-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     # Existing sidecar signatures remain intact; only our client and outer app

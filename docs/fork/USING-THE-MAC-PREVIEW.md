@@ -1,8 +1,7 @@
 # Using Spacedrive DA Preview on an Apple Silicon Mac
 
-This independent fork focuses on adding and browsing storage. The first preview
-is being verified; it is not a completed upstream release or a production document
-management system. The original Spacedrive Native app can remain installed.
+This independent fork focuses on adding and browsing storage. Version 0.1.0 is an independent storage-browser preview; it is not a completed
+upstream release or a production document management system. The original Spacedrive Native app can remain installed.
 
 ## Add storage
 
@@ -27,7 +26,9 @@ The NAS login remains with macOS; this app does not request it.
 
 The NAS must be reachable to read its files. A retained index is not a backup.
 Do not assume an offline or disconnected source's bytes are available locally.
-Real SMB verification is still an open release gate on this branch.
+Version 0.1.0 was verified with an authenticated, signed and encrypted SMB test
+share mounted on macOS, including browsing, search, opening files and restart
+persistence. Individual NAS products and provider clients can behave differently.
 
 ## Cloud folders
 

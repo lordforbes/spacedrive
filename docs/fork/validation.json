@@ -4,7 +4,7 @@
   "native_tests": {
     "passed": 176,
     "ignored": 3,
-    "detail": "175 library/binary tests, plus the new picker-cancel/retry regression; sidebar suite rerun: 15 passed"
+    "detail": "176 passing native library/binary tests; 3 pre-existing ignored cases"
   },
   "local_daemon_acceptance": {
     "passed": true,
@@ -21,29 +21,41 @@
     ]
   },
   "smb_acceptance": {
-    "passed": false,
-    "state": "interrupted",
-    "detail": "macOS filesystem calls stalled on the disposable SMB mount before daemon startup; administrator cleanup requested"
+    "passed": true,
+    "state": "passed",
+    "seconds": 13.66,
+    "detail": "Mac-mounted authenticated SMB share; signing and encryption required. One local and one NAS source; metadata capture, duplicate add, invalid paths, search, directory listing, file reads, unchanged source bytes and cold restart persistence verified. Listing assertions wait for asynchronous browse walks."
   },
   "ui_review": {
-    "state": "incomplete",
+    "state": "passed",
     "observed": [
-      "independent bundle launched",
-      "library connects",
-      "native folder picker opens",
-      "cancel returns to app"
+      "native folder picker add and cancellation",
+      "local and NAS sources together in Locations",
+      "nested navigation and back",
+      "grid/list switching",
+      "folder artwork",
+      "folder and whole-library search with two sources",
+      "local and NAS file opening through TextEdit",
+      "source registration survives app restart",
+      "NAS source marks offline on clean unmount",
+      "NAS source recovers automatically after remount"
     ],
-    "remaining": [
-      "complete add-and-browse flow",
-      "search and reopen from packaged UI"
-    ]
+    "remaining": []
   },
   "core_wire_contract": {
-    "state": "building"
+    "state": "passed",
+    "passed": 25
   },
   "distribution": {
-    "state": "not released",
-    "signing": "local ad-hoc",
+    "state": "release prepared",
+    "version": "0.1.0",
+    "architecture": "arm64",
+    "profile": "release-optimized",
+    "signing": "ad-hoc",
     "notarized": false
+  },
+  "cleanup": {
+    "state": "completed",
+    "detail": "Disposable source registrations, SMB mounts, test containers and test credential removed; upstream app and library preserved"
   }
 }

@@ -151,20 +151,20 @@ impl SidebarData {
 			title: None,
 			rows: self.destinations(),
 		}];
-		let places = self.places();
-		if !places.is_empty() {
-			sections.push(Section {
-				id: "places",
-				title: Some("Places"),
-				rows: places,
-			});
-		}
 		let locations = self.locations();
 		if !locations.is_empty() {
 			sections.push(Section {
 				id: "locations",
 				title: Some("Locations"),
 				rows: locations,
+			});
+		}
+		let places = self.places();
+		if !places.is_empty() {
+			sections.push(Section {
+				id: "places",
+				title: Some("Places"),
+				rows: places,
 			});
 		}
 		let devices = self.device_rows();
@@ -572,8 +572,8 @@ mod tests {
 			ids,
 			[
 				"destinations",
-				"places",
 				"locations",
+				"places",
 				"devices",
 				"volumes",
 				"tags"

@@ -49,12 +49,24 @@ through their provider; a searchable catalogue does not guarantee offline bytes.
 - The GPUI runtime-shader feature supports building with Command Line Tools,
   without requiring the offline Metal compiler from a full Xcode installation.
 
-Current validation: 176 native library/binary tests pass (3 pre-existing ignored
-cases), and the real-daemon two-source acceptance passes on disposable local
-roots. The separate SMB run stalled in macOS filesystem I/O before launching
-its daemon and is not a pass. Cleanup of that test mount requires administrator
-unmounting. A core wire-contract test is still building. The packaged UI review
-and final release gate remain open.
+Validated release 0.1.0: 176 native library/binary tests pass (3 pre-existing
+ignored cases), all 25 core wire-contract tests pass, and the real-daemon
+acceptance passes on both local roots and a Mac-mounted authenticated SMB share.
+The packaged UI was checked for source addition, nested browsing, history,
+list/grid views, file opening and combined local/NAS search. Clean unmount marks
+the NAS source offline without hanging the app. The first guest-only fixture
+stalled and required administrator cleanup; it is not counted as a pass. The
+replacement fixture requires authenticated, signed and encrypted SMB, and uses
+a soft test mount. No administrator cleanup was needed for that fixture.
+
+Locations precedes Places in this fork so newly added storage stays visible.
+The native grid now uses the provider's folder-aware `row_icon` method.
+
+This is an optimized, locally ad-hoc signed Apple Silicon preview. It is not
+Developer ID signed or notarized. The package includes dependency source-license
+notices; zlog, ztracing and ztracing_macro are GPL-3.0-or-later components of the
+native UI. Project files retain their upstream notices. Binary delivery is local
+to this Mac; source changes are pushed to the user's public fork.
 
 ## Build and package locally
 
@@ -62,8 +74,17 @@ and final release gate remain open.
 cargo test --manifest-path apps/native/Cargo.toml --locked \
   -p sd-native-services -p sd-native-model -p sd-native-sidebar \
   -p sd-native-explorer -p sd-native --lib --bins
-cargo build --manifest-path apps/native/Cargo.toml --locked \
+MACOSX_DEPLOYMENT_TARGET=13.0 CARGO_PROFILE_RELEASE_LTO=off \
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=2 \
+  cargo build --manifest-path apps/native/Cargo.toml --locked --release \
   -p sd-native --bin spacedrive-native
+cargo metadata --manifest-path apps/native/Cargo.toml --locked --format-version 1 \
+  --filter-platform aarch64-apple-darwin > /tmp/spacedrive-native-metadata.json
+cargo metadata --locked --format-version 1 --filter-platform aarch64-apple-darwin \
+  > /tmp/spacedrive-core-metadata.json
+python3 scripts/fork/dependency-notices.py \
+  --metadata /tmp/spacedrive-native-metadata.json \
+  --metadata /tmp/spacedrive-core-metadata.json --out dist/dependency-notices
 python3 scripts/fork/package-mac-preview.py \
   --sidecars "/Applications/Spacedrive Native.app" --out dist/da-preview
 ```

@@ -269,7 +269,7 @@ impl<S: RowSource> Frame<S> {
 /// and everything else the generic document.
 fn icon_for(thumbs: Option<&dyn ThumbProvider>, row: &Row, mode: ThemeMode) -> SharedString {
 	match thumbs {
-		Some(thumbs) => thumbs.icon(row.kind, row.ext.as_deref(), mode),
+		Some(thumbs) => thumbs.row_icon(row, mode),
 		None if row.is_dir => Assets::kind("Folder").into(),
 		None => Assets::kind("Document").into(),
 	}

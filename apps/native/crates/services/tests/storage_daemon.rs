@@ -155,11 +155,29 @@ async fn two_sources_browse_search_and_survive_restart_without_changing_files() 
 		tokio::time::sleep(Duration::from_millis(250)).await;
 	}
 	for (index, root) in roots.iter().enumerate() {
-		let page = client
-			.directory_listing(library, listing(root.clone()))
-			.await
-			.expect("browse root");
-		assert_eq!(page.total_count, 2);
+		// A browse can queue its own walk even after name search is ready.
+		// Wait for that asynchronous listing, while still bounding failure.
+		let listing_deadline = Instant::now() + Duration::from_secs(30);
+		let page = loop {
+			let page = client
+				.directory_listing(library, listing(root.clone()))
+				.await
+				.expect("browse root");
+			assert!(
+				!page.awaiting_permission,
+				"fixture source {index} unexpectedly awaits permission"
+			);
+			if page.total_count == 2 {
+				break page;
+			}
+			assert!(
+				Instant::now() < listing_deadline,
+				"source {index} listing never settled: count={}, path={}",
+				page.total_count,
+				root.display()
+			);
+			tokio::time::sleep(Duration::from_millis(250)).await;
+		};
 		assert!(page.files.iter().any(|file| file.is_dir()));
 		let file = page
 			.files
