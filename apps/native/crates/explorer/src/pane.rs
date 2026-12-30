@@ -15,7 +15,7 @@ use sd_native_model::adapters::dir::{on_daemon, DaemonRuntime, DirSource};
 use sd_native_model::{
 	ExplorerMode, ExplorerSession, RowId, RowSource as _, Selection, ViewMode, WindowCx,
 };
-use sd_native_services::wire::SdPath;
+use sd_native_services::wire::{CloudOpenOutput, SdPath};
 use sd_native_theme::ActiveTheme as _;
 
 struct Shown {
@@ -35,6 +35,7 @@ pub struct ExplorerPane {
 	selection: Entity<Selection>,
 	shown: Option<Shown>,
 	open_error: Option<String>,
+	open_library: Option<uuid::Uuid>,
 	open_client: Option<std::sync::Arc<dyn sd_native_services::ExplorerClient>>,
 	_open: Option<Task<()>>,
 	_session: Subscription,
@@ -54,6 +55,7 @@ impl ExplorerPane {
 				selection,
 				shown: None,
 				open_error: None,
+				open_library: None,
 				open_client: None,
 				_open: None,
 				_session: subscription,
@@ -135,9 +137,10 @@ impl ExplorerPane {
 		let Some(row) = source.locate(id).and_then(|at| source.row(at)) else {
 			return;
 		};
-		let (path, is_dir) = (row.sd_path.clone(), row.is_dir);
+		let (path, is_dir, name) = (row.sd_path.clone(), row.is_dir, row.name.to_string());
 		if is_dir {
 			self.session.update(cx, |session, cx| {
+				session.remember_cloud_label(&path, name);
 				session.navigate(ExplorerMode::Browse(path), cx)
 			});
 		} else {
@@ -150,12 +153,24 @@ impl ExplorerPane {
 			return;
 		};
 		let runtime = cx.try_global::<DaemonRuntime>().cloned();
+		let library = self.open_library;
 		self.open_error = None;
 		self._open = Some(cx.spawn(async move |this, cx| {
-			let answer = on_daemon(runtime, async move { client.local_path(path).await }).await;
+			let answer = on_daemon(runtime, async move {
+				if let (SdPath::Cloud { .. }, Some(library)) = (&path, library) {
+					client.cloud_open(library, path).await
+				} else {
+					client
+						.local_path(path)
+						.await
+						.map(|path| CloudOpenOutput::Local { path })
+				}
+			})
+			.await;
 			let _ = this.update(cx, |this, cx| {
 				match answer {
-					Some(Ok(path)) => cx.open_with_system(&path),
+					Some(Ok(CloudOpenOutput::Local { path })) => cx.open_with_system(&path),
+					Some(Ok(CloudOpenOutput::Web { url })) => cx.open_url(&url),
 					Some(Err(error)) => {
 						this.open_error = Some(format!("Could not open file: {error}"))
 					}
@@ -179,6 +194,7 @@ impl Render for ExplorerPane {
 			self.focused_once = true;
 			window.focus(&self.focus, cx);
 		}
+		self.open_library = WindowCx::get(window, cx).and_then(|context| context.library_id);
 		self.open_client = WindowCx::get(window, cx)
 			.filter(|w| w.library_id.is_some())
 			.map(|w| w.clients.explorer.clone());

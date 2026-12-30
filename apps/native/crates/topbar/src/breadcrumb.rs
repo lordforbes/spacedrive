@@ -40,12 +40,35 @@ pub fn segments(path: &SdPath) -> Vec<Segment> {
 			path,
 		} => {
 			let mut walked = String::new();
-			let mut out = Vec::new();
+			let mut out = vec![Segment {
+				name: match service.as_str() {
+					"gdrive" => "Google Drive",
+					"onedrive" => "OneDrive",
+					"s3" => "S3 storage",
+					_ => "Cloud storage",
+				}
+				.into(),
+				path: SdPath::Cloud {
+					service: service.clone(),
+					identifier: identifier.clone(),
+					path: String::new(),
+				},
+			}];
 			for part in path.split('/').filter(|part| !part.is_empty()) {
 				walked.push('/');
 				walked.push_str(part);
 				out.push(Segment {
-					name: part.to_owned(),
+					name: if matches!(service.as_str(), "gdrive" | "onedrive") {
+						match part {
+							"sd:my-drive" => "My Drive",
+							"sd:shared-with-me" => "Shared with me",
+							"sd:shared-drives" => "Shared drives",
+							_ => "Cloud folder",
+						}
+						.into()
+					} else {
+						part.to_owned()
+					},
 					path: SdPath::Cloud {
 						service: service.clone(),
 						identifier: identifier.clone(),
@@ -123,10 +146,11 @@ mod tests {
 			identifier: "bucket".into(),
 			path: "/a/b".into(),
 		});
-		assert_eq!(found.len(), 2);
-		assert_eq!(found[0].name, "a");
+		assert_eq!(found.len(), 3);
+		assert_eq!(found[0].name, "S3 storage");
+		assert_eq!(found[1].name, "a");
 		assert_eq!(
-			found[1].path,
+			found[2].path,
 			SdPath::Cloud {
 				service: "s3".into(),
 				identifier: "bucket".into(),

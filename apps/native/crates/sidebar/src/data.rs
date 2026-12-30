@@ -312,6 +312,22 @@ impl SidebarData {
 			.iter()
 			.map(|volume| {
 				let slug = self.device_slug(volume.device_id).or(fallback);
+				let cloud = volume.cloud_identifier.as_ref().and_then(|identifier| {
+					let mount = volume.mount_point.to_str()?;
+					let (service, _) = mount.split_once("://")?;
+					matches!(
+						service,
+						"s3" | "gdrive"
+							| "onedrive" | "dropbox"
+							| "gcs" | "azblob" | "b2"
+							| "wasabi" | "spaces"
+					)
+					.then(|| SdPath::Cloud {
+						service: service.into(),
+						identifier: identifier.clone(),
+						path: String::new(),
+					})
+				});
 				let (target, status) = match slug {
 					_ if volume.locked => (
 						Target::Disabled("Locked"),
@@ -327,6 +343,7 @@ impl SidebarData {
 							tooltip: "Unmounted",
 						}),
 					),
+					_ if cloud.is_some() => (Target::Browse(cloud.unwrap()), None),
 					Some(slug) => (
 						Target::Browse(SdPath::Physical {
 							device_slug: slug.to_owned(),
@@ -467,6 +484,7 @@ mod tests {
 			device_id: id(1),
 			name: format!("Volume {n}"),
 			is_tracked: true,
+			cloud_identifier: None,
 			mount_point: format!("/Volumes/V{n}").into(),
 			volume_type: VolumeType::External,
 			mount_type: MountType::External,
@@ -599,6 +617,26 @@ mod tests {
 			.map(|row| row.mark.clone())
 			.collect();
 		assert_eq!(marks, [Mark::Art("Home"), Mark::Art("Folder")]);
+	}
+
+	#[test]
+	fn cloud_volume_uses_its_provider_identity_instead_of_a_local_path() {
+		let mut data = data();
+		let mut cloud = volume(9, true, false);
+		cloud.mount_point = "s3://bucket-2".into();
+		cloud.cloud_identifier = Some("bucket".into());
+		data.volumes = vec![cloud];
+		let rows = data.volume_rows();
+		assert_eq!(
+			rows[0].target,
+			Target::Browse(SdPath::Cloud {
+				service: "s3".into(),
+				identifier: "bucket".into(),
+				path: String::new()
+			})
+		);
+		data.volumes[0].locked = true;
+		assert_eq!(data.volume_rows()[0].target, Target::Disabled("Locked"));
 	}
 
 	#[test]

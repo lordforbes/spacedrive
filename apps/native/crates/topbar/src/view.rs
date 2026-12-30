@@ -150,7 +150,12 @@ impl Render for TopBar {
 		let can_forward = session.can_go_forward();
 		let view_mode = session.view_mode;
 		let sort = session.sort;
-		let segments = session.path().map(breadcrumb::segments).unwrap_or_default();
+		let mut segments = session.path().map(breadcrumb::segments).unwrap_or_default();
+		for segment in &mut segments {
+			if let Some(label) = session.cloud_label(&segment.path) {
+				segment.name = label.into();
+			}
+		}
 
 		let bar_width = f32::from((window.viewport_size().width - self.reserved).max(px(0.0)));
 		let available = overflow::side_width(bar_width);

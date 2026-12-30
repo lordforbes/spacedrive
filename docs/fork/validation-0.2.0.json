@@ -1,0 +1,54 @@
+{
+  "native_unit": {
+    "passed": 188,
+    "ignored": 3,
+    "log": "/tmp/spacedrive-direct-cloud-native-final.log"
+  },
+  "wire_contract": {
+    "passed": 26,
+    "log": "/tmp/spacedrive-direct-cloud-wire-result.log"
+  },
+  "core_cloud_unit": {
+    "passed": 19,
+    "ignored": 1,
+    "log": "/tmp/spacedrive-direct-cloud-core-final.log"
+  },
+  "direct_backend_unit": {
+    "passed": 3,
+    "log": "/tmp/spacedrive-cloud-direct-tests.log"
+  },
+  "setup_s3_integration": {
+    "passed": 4,
+    "log": "/tmp/spacedrive-direct-cloud-integration-2.log",
+    "detail": "One direct-cloud integration plus three existing test helper checks; local fixtures, not live providers"
+  },
+  "local_source_regression": {
+    "passed": 1,
+    "log": "/tmp/spacedrive-cloud-storage-acceptance.log",
+    "daemon": "debug build from cloud branch"
+  },
+  "native_clippy": {
+    "state": "passed",
+    "log": "/tmp/spacedrive-cloud-native-clippy.log"
+  },
+  "format": {
+    "state": "passed",
+    "detail": "Core and native workspaces; git diff --check"
+  },
+  "private_config": {
+    "state": "outside repository and bundle",
+    "mode": "0600",
+    "secret_scan": "No private Google secret in changed source"
+  },
+  "live_providers": {
+    "google": "Pending API terms approval and delegated consent",
+    "microsoft": "Registration complete; delegated consent and access not tested",
+    "r2_s3": "No live credentials supplied; local S3 protocol fixture passed"
+  },
+  "distribution": {
+    "version": "0.2.0",
+    "state": "Optimized native client built; daemon building; not installed or published",
+    "signing": "ad-hoc",
+    "notarized": false
+  }
+}

@@ -22,7 +22,7 @@ pub struct VolumeAddCloudInput {
 	pub config: CloudStorageConfig,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Clone, Serialize, Deserialize, Type)]
 #[serde(tag = "type")]
 pub enum CloudStorageConfig {
 	S3 {
@@ -73,6 +73,28 @@ pub enum CloudStorageConfig {
 	},
 }
 
+impl CloudStorageConfig {
+	fn service(&self) -> CloudServiceType {
+		match self {
+			Self::S3 { .. } => CloudServiceType::S3,
+			Self::GoogleDrive { .. } => CloudServiceType::GoogleDrive,
+			Self::OneDrive { .. } => CloudServiceType::OneDrive,
+			Self::Dropbox { .. } => CloudServiceType::Dropbox,
+			Self::AzureBlob { .. } => CloudServiceType::AzureBlob,
+			Self::GoogleCloudStorage { .. } => CloudServiceType::GoogleCloudStorage,
+		}
+	}
+}
+
+impl std::fmt::Debug for CloudStorageConfig {
+	fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		formatter
+			.debug_struct("CloudStorageConfig")
+			.field("service", &self.service())
+			.finish_non_exhaustive()
+	}
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VolumeAddCloudAction {
 	input: VolumeAddCloudInput,
@@ -89,6 +111,12 @@ impl LibraryAction for VolumeAddCloudAction {
 	type Output = VolumeAddCloudOutput;
 
 	fn from_input(input: VolumeAddCloudInput) -> Result<Self, String> {
+		if input.service != input.config.service() {
+			return Err("Cloud service does not match its configuration".into());
+		}
+		if input.display_name.trim().is_empty() {
+			return Err("A cloud connection needs a display name".into());
+		}
 		Ok(VolumeAddCloudAction::new(input))
 	}
 
@@ -411,6 +439,25 @@ impl LibraryAction for VolumeAddCloudAction {
 		let backend_id = format!("{:?}", self.input.service);
 		let fingerprint = VolumeFingerprint::from_network_volume(&backend_id, &cloud_identifier);
 
+		// Until account identities are part of the connection key, refuse a
+		// duplicate rather than replacing another account's encrypted credential.
+		if context
+			.volume_manager
+			.get_volume(&fingerprint)
+			.await
+			.is_some()
+			|| context
+				.volume_manager
+				.is_volume_tracked(&library, &fingerprint)
+				.await
+				.map_err(|_| {
+					ActionError::InvalidInput(
+						"Could not check the existing cloud connection".into(),
+					)
+				})? {
+			return Err(ActionError::InvalidInput("This cloud identifier is already known to this daemon; remove the existing connection and restart before replacing it".into()));
+		}
+
 		let backend_arc: Arc<dyn crate::volume::VolumeBackend> = Arc::new(backend);
 		let now = chrono::Utc::now();
 
@@ -419,7 +466,7 @@ impl LibraryAction for VolumeAddCloudAction {
 			fingerprint: fingerprint.clone(),
 			device_id,
 			name: self.input.display_name.clone(),
-			library_id: None,
+			library_id: Some(library_id),
 			is_tracked: false,
 			mount_point: mount_point.clone(),
 			mount_points: vec![mount_point],
@@ -506,3 +553,37 @@ impl LibraryAction for VolumeAddCloudAction {
 }
 
 crate::register_library_action!(VolumeAddCloudAction, "volumes.add_cloud");
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	fn input() -> VolumeAddCloudInput {
+		VolumeAddCloudInput {
+			service: CloudServiceType::S3,
+			display_name: "R2".into(),
+			config: CloudStorageConfig::S3 {
+				bucket: "bucket".into(),
+				region: "auto".into(),
+				access_key_id: "private-access-key".into(),
+				secret_access_key: "private-secret-key".into(),
+				endpoint: Some("https://account.r2.cloudflarestorage.com".into()),
+			},
+		}
+	}
+	#[test]
+	fn mismatched_providers_and_empty_names_are_rejected_before_connecting() {
+		let mut mismatched = input();
+		mismatched.service = CloudServiceType::GoogleDrive;
+		assert!(VolumeAddCloudAction::from_input(mismatched).is_err());
+		let mut unnamed = input();
+		unnamed.display_name = " ".into();
+		assert!(VolumeAddCloudAction::from_input(unnamed).is_err());
+		assert!(VolumeAddCloudAction::from_input(input()).is_ok());
+	}
+	#[test]
+	fn cloud_action_debug_does_not_expose_credentials() {
+		let debug = format!("{:?}", VolumeAddCloudAction::from_input(input()).unwrap());
+		assert!(!debug.contains("private-access-key"));
+		assert!(!debug.contains("private-secret-key"));
+	}
+}

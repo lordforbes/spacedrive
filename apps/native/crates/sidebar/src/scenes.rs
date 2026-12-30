@@ -112,6 +112,7 @@ fn volume(n: u128, name: &str, mount: &str, mounted: bool, disk: DiskType) -> Vo
 		device_id: id(1),
 		name: name.into(),
 		is_tracked: true,
+		cloud_identifier: None,
 		mount_point: mount.into(),
 		volume_type: VolumeType::External,
 		mount_type: MountType::External,

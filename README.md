@@ -1,9 +1,10 @@
-> **Independent DA storage preview:** work on this branch targets an Apple
-> Silicon Mac release for local folders, mounted NAS shares and locally synced
-> cloud folders. Version 0.1.1 is verified as a local Mac preview. See
-> [the preview guide](docs/fork/USING-THE-MAC-PREVIEW.md) and
-> [release gates](docs/fork/mac-storage-release.md). The upstream project
-> description and its installer below refer to official Spacedrive builds.
+> **Independent DA storage preview:** this branch adds direct, read-only
+> Google Drive, OneDrive, Cloudflare R2 and S3-compatible connections to the
+> Apple Silicon Mac preview, alongside local folders and mounted NAS shares.
+> Version 0.2.0 is undergoing release verification; 0.1.1 remains the installed
+> baseline until that completes. See [the preview guide](docs/fork/USING-THE-MAC-PREVIEW.md)
+> and [cloud implementation evidence](docs/fork/direct-cloud-connections.md).
+> The upstream description and installer below refer to official builds.
 
 <p align="center">
   <img src=".github/logo.png" alt="Spacedrive" width="120" height="120" />

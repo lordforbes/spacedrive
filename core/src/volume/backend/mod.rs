@@ -14,6 +14,7 @@ use crate::ops::indexing::state::EntryKind;
 use crate::volume::error::VolumeError;
 
 pub mod cloud;
+pub mod direct;
 pub mod local;
 
 pub use cloud::CloudBackend;
@@ -180,6 +181,33 @@ pub trait VolumeBackend: Send + Sync + Debug {
 		futures::stream::once(async move { Err(error) }).boxed()
 	}
 
+	/// Original filename for an opaque provider address.
+	async fn file_name(&self, path: &Path) -> Result<String, VolumeError> {
+		Ok(path
+			.file_name()
+			.unwrap_or_default()
+			.to_string_lossy()
+			.into_owned())
+	}
+
+	/// Provider viewer for documents that are not downloadable binary files.
+	async fn web_view(&self, _path: &Path) -> Result<Option<String>, VolumeError> {
+		Ok(None)
+	}
+
+	/// Stream an explicitly opened object without keeping its contents in memory.
+	async fn stream_read(
+		&self,
+		path: &Path,
+	) -> Result<BoxStream<'static, Result<Bytes, VolumeError>>, VolumeError> {
+		if let Some(etag) = self.entity_tag(path).await? {
+			return self.stream_if_match(path, &etag).await;
+		}
+		Err(VolumeError::Unsupported(
+			"This connection cannot stream a file safely".into(),
+		))
+	}
+
 	/// Backend identification (used to optimize operations)
 	fn is_local(&self) -> bool;
 
@@ -284,6 +312,8 @@ impl CloudServiceType {
 /// has been copied.
 #[derive(Debug, Clone)]
 pub struct RawDirEntry {
+	/// Opaque provider item identity, when names are not unique (Drive/OneDrive).
+	pub provider_id: Option<String>,
 	pub name: String,
 	pub kind: EntryKind,
 	pub size: u64,

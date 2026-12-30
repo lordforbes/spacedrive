@@ -31,6 +31,9 @@ use tokio::sync::RwLock;
 use tracing;
 use uuid::Uuid;
 
+#[path = "cloud_listing.rs"]
+mod cloud_listing;
+
 /// Input for directory listing
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct DirectoryListingInput {
@@ -227,6 +230,15 @@ impl LibraryQuery for DirectoryListingQuery {
 			return Err(QueryError::InvalidInput(
 				"an overlaid listing is not paged; drop offset and after".to_string(),
 			));
+		}
+
+		if self.input.path.is_cloud() {
+			if self.input.overlay.is_some() {
+				return Err(QueryError::InvalidInput(
+					"cloud listings cannot overlay local plans".into(),
+				));
+			}
+			return cloud_listing::list(&context, &library, &self.input, after.as_ref()).await;
 		}
 
 		let mut listing = self

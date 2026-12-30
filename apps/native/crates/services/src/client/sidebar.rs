@@ -5,14 +5,19 @@ use uuid::Uuid;
 
 use super::LiveClient;
 use crate::wire::{
-	Device, Layout, LayoutsListOutput, LayoutsListQueryInput, ListLibraryDevicesInput,
-	ListSourcesInput, SidebarLayout, SidebarLayoutQueryInput, SourceInfo, SystemFolder,
-	SystemFoldersInput, SystemFoldersOutput, TrackSourceInput, TrackSourceOutput, Volume,
-	VolumeFilter, VolumeListOutput, VolumeListQueryInput,
+	CloudSetupInput, CloudSetupOutput, Device, Layout, LayoutsListOutput, LayoutsListQueryInput,
+	ListLibraryDevicesInput, ListSourcesInput, SidebarLayout, SidebarLayoutQueryInput, SourceInfo,
+	SystemFolder, SystemFoldersInput, SystemFoldersOutput, TrackSourceInput, TrackSourceOutput,
+	Volume, VolumeFilter, VolumeListOutput, VolumeListQueryInput,
 };
 
 #[async_trait]
 pub trait SidebarClient: Send + Sync + 'static {
+	/// Open a short-lived loopback cloud connection setup session.
+	async fn cloud_setup(&self, _library: Uuid) -> anyhow::Result<CloudSetupOutput> {
+		anyhow::bail!("Cloud connection setup is unavailable in this client")
+	}
+
 	/// Register a filesystem root and queue its first walk, `sources.track`.
 	async fn track_source(
 		&self,
@@ -36,6 +41,10 @@ pub trait SidebarClient: Send + Sync + 'static {
 
 #[async_trait]
 impl SidebarClient for LiveClient {
+	async fn cloud_setup(&self, library: Uuid) -> anyhow::Result<CloudSetupOutput> {
+		self.action(&CloudSetupInput {}, Some(library)).await
+	}
+
 	async fn track_source(
 		&self,
 		library: Uuid,

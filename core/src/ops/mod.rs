@@ -17,6 +17,7 @@ pub mod backup;
 pub mod bindings;
 pub mod cli;
 pub mod clients;
+pub mod cloud;
 pub mod config;
 // pub mod content;
 pub mod core;

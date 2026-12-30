@@ -196,6 +196,46 @@ impl VolumeManager {
 					continue;
 				}
 
+				let direct = db_volume
+					.cloud_config
+					.as_deref()
+					.and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok());
+				if crate::ops::cloud::direct_config(direct.as_ref()) {
+					let manager = CloudCredentialManager::new(
+						key_manager.clone(),
+						library.db().clone(),
+						library.id(),
+					);
+					let restored = async {
+						let credential =
+							manager.get_credential(library.id(), &fingerprint.0).await?;
+						crate::ops::cloud::restore(
+							library,
+							key_manager.clone(),
+							fingerprint.clone(),
+							db_volume.device_id,
+							db_volume.uuid,
+							db_volume
+								.display_name
+								.clone()
+								.unwrap_or_else(|| "Cloud account".into()),
+							db_volume.cloud_identifier.clone().ok_or_else(|| {
+								anyhow::anyhow!("Missing direct connection identity")
+							})?,
+							credential,
+							direct.unwrap_or_default(),
+						)
+						.await
+						.map(|(volume, _)| volume)
+					}
+					.await;
+					match restored {
+						Ok(volume)=>{self.register_cloud_volume(volume).await;loaded_count+=1;}
+						Err(_)=>warn!("A direct cloud connection could not be restored; reconnect it in cloud setup"),
+					}
+					continue;
+				}
+
 				// Try to load credentials and recreate the backend
 				let credential_manager = CloudCredentialManager::new(
 					key_manager.clone(),
@@ -373,7 +413,7 @@ impl VolumeManager {
 										.display_name
 										.clone()
 										.unwrap_or_else(|| "Cloud Volume".to_string()),
-									library_id: None,
+									library_id: Some(library.id()),
 									is_tracked: true,
 									mount_point: std::path::PathBuf::from(mount_point_str),
 									mount_points: vec![std::path::PathBuf::from(mount_point_str)],
@@ -1481,6 +1521,29 @@ impl VolumeManager {
 		volumes.insert(fingerprint.clone(), volume);
 	}
 
+	/// Remove the in-memory registration after a direct connection is untracked.
+	pub(crate) async fn forget_direct_connection(
+		&self,
+		library: Uuid,
+		fingerprint: &VolumeFingerprint,
+	) {
+		let mut volumes = self.volumes.write().await;
+		if volumes.get(fingerprint).is_some_and(|volume| {
+			volume.library_id == Some(library)
+				&& crate::ops::cloud::direct_config(volume.cloud_config.as_ref())
+		}) {
+			if let Some(volume) = volumes.remove(fingerprint) {
+				if let Some((service, identifier)) = volume.parse_cloud_identity() {
+					self.mount_point_cache.write().await.remove(&format!(
+						"{}://{}",
+						service.scheme(),
+						identifier
+					));
+				}
+			}
+		}
+	}
+
 	/// Track a volume in the specified library
 	pub async fn track_volume(
 		&self,
@@ -2296,7 +2359,7 @@ impl VolumeManager {
 		// Skip cloud volumes - they don't have filesystem mount points
 		if matches!(
 			volume.volume_type,
-			crate::volume::types::VolumeType::Network
+			crate::volume::types::VolumeType::Network | crate::volume::types::VolumeType::Cloud
 		) && matches!(volume.mount_type, crate::volume::types::MountType::Network)
 		{
 			debug!(

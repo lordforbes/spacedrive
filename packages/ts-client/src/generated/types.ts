@@ -1155,6 +1155,10 @@ export type CloudKeyRequestInput = { account_id: string; org_id: string; resourc
 
 export type CloudKeyRequestsInput = { account_id: string; drive_id: string };
 
+export type CloudOpenInput = { path: SdPath };
+
+export type CloudOpenOutput = { Local: { path: string } } | { Web: { url: string } };
+
 export type CloudOrgStatus = { org_id: string; device_id: string; signed_in: boolean; 
 /**
  * The server reported this device's record revoked in the org.
@@ -1172,6 +1176,10 @@ finish_offline?: boolean };
  * Cloud service type identifier
  */
 export type CloudServiceType = "s3" | "gdrive" | "dropbox" | "onedrive" | "gcs" | "azblob" | "b2" | "wasabi" | "spaces" | "cloud";
+
+export type CloudSetupInput = Record<string, never>;
+
+export type CloudSetupOutput = { url: string };
 
 export type CloudSignInPollInput = Record<string, never>;
 
@@ -9532,6 +9540,7 @@ export type LibraryAction =
   |  { type: 'clients.register'; input: RegisterClientInput; output: RegisterClientOutput }
   |  { type: 'clients.revoke'; input: RevokeClientInput; output: RevokeClientOutput }
   |  { type: 'clients.roots.revoke'; input: RevokeClientRootInput; output: RevokeClientRootOutput }
+  |  { type: 'cloud.setup'; input: CloudSetupInput; output: CloudSetupOutput }
   |  { type: 'config.library.update'; input: UpdateLibraryConfigInput; output: UpdateLibraryConfigOutput }
   |  { type: 'decisions.backend.configure'; input: DecisionBackendConfigureInput; output: DecisionBackendStatus }
   |  { type: 'decisions.run'; input: DecisionRunInput; output: DecisionRunOutput }
@@ -9669,6 +9678,7 @@ export type LibraryQuery =
   |  { type: 'clients.prompts.get'; input: GetPromptInput; output: Prompt }
   |  { type: 'clients.prompts.list'; input: ListPromptsInput; output: ListPromptsOutput }
   |  { type: 'clients.whoami'; input: WhoamiInput; output: WhoamiOutput }
+  |  { type: 'cloud.open'; input: CloudOpenInput; output: CloudOpenOutput }
   |  { type: 'config.library.get'; input: GetLibraryConfigQueryInput; output: LibrarySettingsOutput }
   |  { type: 'decisions.get'; input: DecisionGetInput; output: DecisionGetOutput }
   |  { type: 'decisions.schemas.list'; input: DecisionSchemasInput; output: DecisionSchemasOutput }
@@ -9845,6 +9855,7 @@ export const WIRE_METHODS = {
     'clients.register': 'action:clients.register.input',
     'clients.revoke': 'action:clients.revoke.input',
     'clients.roots.revoke': 'action:clients.roots.revoke.input',
+    'cloud.setup': 'action:cloud.setup.input',
     'config.library.update': 'action:config.library.update.input',
     'decisions.backend.configure': 'action:decisions.backend.configure.input',
     'decisions.run': 'action:decisions.run.input',
@@ -9982,6 +9993,7 @@ export const WIRE_METHODS = {
     'clients.prompts.get': 'query:clients.prompts.get',
     'clients.prompts.list': 'query:clients.prompts.list',
     'clients.whoami': 'query:clients.whoami',
+    'cloud.open': 'query:cloud.open',
     'config.library.get': 'query:config.library.get',
     'decisions.get': 'query:decisions.get',
     'decisions.schemas.list': 'query:decisions.schemas.list',

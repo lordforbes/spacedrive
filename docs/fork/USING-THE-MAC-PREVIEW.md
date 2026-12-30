@@ -1,6 +1,6 @@
 # Using Spacedrive DA Preview on an Apple Silicon Mac
 
-This independent fork focuses on adding and browsing storage. Version 0.1.1 is an independent storage-browser preview; it is not a completed
+This independent fork focuses on adding and browsing storage. Version 0.2.0 adds direct cloud connections. It is an independent storage-browser preview, not a completed
 upstream release or a production document management system. The original Spacedrive Native app can remain installed.
 
 ## Add storage
@@ -30,15 +30,55 @@ Version 0.1.1 was verified with an authenticated, signed and encrypted SMB test
 share mounted on macOS, including browsing, search, opening files and restart
 persistence. Individual NAS products and provider clients can behave differently.
 
-## Cloud folders
+## Direct cloud accounts
 
-Use the provider's Mac application to make its folder available first. Select the
-local folder through the same picker. Download a small test folder through the
-provider before the first trial. Online-only placeholders may not be readable or
-indexed like ordinary files; this preview does not guarantee their hydration.
+Choose **Cloud connections…** near the bottom of the sidebar. This opens a
+short-lived setup page served only on this Mac. Keep it open during sign-in.
 
-This release does not add direct Google Drive, OneDrive, Dropbox or other cloud
-account authentication. Those integrations are a later milestone.
+For Google Drive or OneDrive, enter a connection name and select the provider.
+Sign in on the provider's own page and review its read-access consent. The app
+never asks for your account password. After authorization and a metadata access
+check, return to the app and choose the connection in the sidebar. Google Drive
+shows My Drive, Shared with me and Shared drives. OneDrive shows the signed-in
+user's drive; standalone SharePoint site discovery is not included.
+
+The DA administrator must first provide the private desktop OAuth configuration
+and enable the relevant API. These configurations are outside the application
+bundle. Provider testing limits, organisational policies and account consent
+still apply; an administrator's portal sign-in does not connect a user's drive.
+
+For Cloudflare R2, select its preset and enter the account ID, bucket and an
+Object Read only access key scoped to that bucket. The preset uses the R2 S3
+endpoint and region `auto`. For another S3-compatible service, enter its bucket,
+region, endpoint and read-only S3 credentials. Enter keys only on the local page,
+not in chat. The connection needs ListObjectsV2 and GetObject permission, not
+permission to discover all buckets. Choose **Done** when finished to close the
+local setup server; it also expires automatically after 15 minutes.
+
+Folder browsing retrieves names and metadata without syncing, downloading
+thumbnails or building a whole-account index. Search remains for indexed local
+and mounted sources. A large folder's immediate-child metadata is collected
+before the current client page is displayed; very large folders can be slow.
+
+Double-click a file to open it. Google-native documents open in Google's web
+viewer. Other selected files download to a private, read-only local cache before
+opening in the Mac's default application. The limit is 512 MiB per file and
+2 GiB total. Copies older than seven days are removed during a later open, and
+older copies can be removed sooner to make space. Save a separate copy to edit;
+changes are not uploaded. Cloud Quick Preview is not provided in this milestone.
+
+Use **Cloud connections…** to disconnect an account. This removes its connection
+and encrypted saved credentials, leaving remote files intact. Already opened
+cached copies can remain until cache cleanup. Reconnect through the same setup
+page if a provider revokes access. Cloud upload, rename, delete and editing sync
+are outside this preview.
+
+## Locally synced cloud folders
+
+The existing folder picker also accepts a provider's locally synced folder.
+Online-only placeholders depend on the provider's Mac client and may not behave
+like ordinary local files. Use a direct cloud connection to browse without that
+provider client or a local synchronization folder.
 
 ## Data and troubleshooting
 

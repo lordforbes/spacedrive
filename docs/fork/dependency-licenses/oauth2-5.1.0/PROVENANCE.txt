@@ -1,0 +1,5 @@
+oauth2 5.1.0 is distributed under MIT OR Apache-2.0.
+The registry archive omits separate license files. This MIT text was retrieved
+from the exact source revision recorded in its .cargo_vcs_info.json:
+https://raw.githubusercontent.com/ramosbugs/oauth2-rs/d46526774e61db79fcec231b7cce75cef194cd79/LICENSE-MIT
+Retrieved 2026-12-30. No dependency source code was changed.

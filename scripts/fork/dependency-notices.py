@@ -45,6 +45,11 @@ def main():
                     )}
                     candidates.update(named or found)
                     break
+        # Some registry archives omit their upstream license files. Keep any
+        # verified, version-specific supplements in source for offline packaging.
+        supplement = Path(__file__).resolve().parents[2] / 'docs/fork/dependency-licenses' / f"{package['name']}-{package['version']}"
+        if supplement.is_dir():
+            candidates.update(p for p in supplement.iterdir() if p.is_file())
         candidates = sorted(p for p in candidates if p.is_file())
         key = re.sub(r'[^a-zA-Z0-9_.-]', '_', package['name'] + '-' + package['version'])
         key += '-' + hashlib.sha256(package['id'].encode()).hexdigest()[:10]

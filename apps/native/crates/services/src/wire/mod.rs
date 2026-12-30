@@ -16,6 +16,7 @@
 //! To read a new core type, add the mirror to its domain file (or a new file
 //! declared below) and a case to the core test.
 
+mod cloud;
 mod devices;
 mod events;
 mod files;
@@ -35,6 +36,7 @@ use serde::Serialize;
 
 // No case in core's drift test reads these yet.
 #[allow(unused_imports)]
+pub use cloud::*;
 pub use devices::*;
 pub use events::*;
 pub use files::*;

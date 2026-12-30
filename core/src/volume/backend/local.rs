@@ -229,6 +229,7 @@ impl VolumeBackend for LocalBackend {
 			}
 
 			entries.push(RawDirEntry {
+				provider_id: None,
 				name: entry.file_name().to_string_lossy().to_string(),
 				kind,
 				size: metadata.len(),

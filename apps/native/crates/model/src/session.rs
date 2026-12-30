@@ -12,7 +12,7 @@
 //! React's `useNavigationFocus.ts` does. Moving, or changing the sort,
 //! folders-first or hidden files, opens a fresh source.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use gpui::{px, App, Context, Entity, Global, Pixels, SharedString};
 use tokio::sync::broadcast;
@@ -101,6 +101,7 @@ impl SessionLink {
 }
 
 pub struct ExplorerSession {
+	cloud_labels: HashMap<String, String>,
 	mode: ExplorerMode,
 	history: History<ExplorerMode>,
 	pub view_mode: ViewMode,
@@ -118,6 +119,7 @@ pub struct ExplorerSession {
 impl ExplorerSession {
 	pub fn new(mode: ExplorerMode) -> Self {
 		ExplorerSession {
+			cloud_labels: HashMap::new(),
 			mode,
 			history: History::new(),
 			view_mode: ViewMode::default(),
@@ -130,6 +132,21 @@ impl ExplorerSession {
 			search: None,
 			search_origin: None,
 		}
+	}
+
+	/// Provider IDs are addresses; folder and account names are what the user sees.
+	pub fn remember_cloud_label(&mut self, path: &SdPath, label: String) {
+		if matches!(path, SdPath::Cloud { .. }) {
+			if self.cloud_labels.len() > 2048 {
+				self.cloud_labels.clear();
+			}
+			self.cloud_labels.insert(cloud_label_key(path), label);
+		}
+	}
+	pub fn cloud_label(&self, path: &SdPath) -> Option<&str> {
+		self.cloud_labels
+			.get(&cloud_label_key(path))
+			.map(String::as_str)
 	}
 
 	pub fn mode(&self) -> &ExplorerMode {
@@ -373,12 +390,41 @@ impl ExplorerSession {
 	}
 }
 
+fn cloud_label_key(path: &SdPath) -> String {
+	match path {
+		SdPath::Cloud {
+			service,
+			identifier,
+			path,
+		} => format!("{service}://{identifier}/{}", path.trim_matches('/')),
+		_ => path.to_string(),
+	}
+}
+
 fn parent(path: &SdPath) -> Option<SdPath> {
 	match path {
 		SdPath::Physical { device_slug, path } => Some(SdPath::Physical {
 			device_slug: device_slug.clone(),
 			path: path.parent()?.to_path_buf(),
 		}),
+		SdPath::Cloud {
+			service,
+			identifier,
+			path,
+		} => {
+			let path = path.trim_matches('/');
+			if path.is_empty() {
+				return None;
+			}
+			Some(SdPath::Cloud {
+				service: service.clone(),
+				identifier: identifier.clone(),
+				path: path
+					.rsplit_once('/')
+					.map_or("", |(parent, _)| parent)
+					.into(),
+			})
+		}
 		_ => None,
 	}
 }
@@ -395,6 +441,34 @@ mod tests {
 	use crate::RowSource as _;
 
 	const LIBRARY: Uuid = Uuid::from_u128(0xa);
+
+	#[test]
+	fn cloud_parent_keeps_the_account_and_stops_at_its_root() {
+		for path in ["", "/"] {
+			assert_eq!(
+				parent(&SdPath::Cloud {
+					service: "gdrive".into(),
+					identifier: "account-a".into(),
+					path: path.into()
+				}),
+				None
+			);
+		}
+		for (path, expected) in [("photos", ""), ("/photos/", ""), ("photos/2026", "photos")] {
+			assert_eq!(
+				parent(&SdPath::Cloud {
+					service: "gdrive".into(),
+					identifier: "account-a".into(),
+					path: path.into()
+				}),
+				Some(SdPath::Cloud {
+					service: "gdrive".into(),
+					identifier: "account-a".into(),
+					path: expected.into()
+				})
+			);
+		}
+	}
 
 	#[test]
 	fn opens_with_react_defaults() {

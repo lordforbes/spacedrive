@@ -40,6 +40,8 @@ pub struct Volume {
 	pub name: String,
 	pub is_tracked: bool,
 	pub mount_point: PathBuf,
+	#[serde(default)]
+	pub cloud_identifier: Option<String>,
 	#[serde(default = "VolumeType::unknown")]
 	pub volume_type: VolumeType,
 	pub mount_type: MountType,

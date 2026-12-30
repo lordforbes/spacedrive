@@ -2,16 +2,38 @@
 
 ## Independent DA fork work
 
-`feature/mac-storage-sources` starts from upstream `628114d17c17`. The user
-approved a first Mac release for local folders, mounted NAS shares and locally
-synced cloud folders. Direct provider connections follow later.
+The installed `da-mac-v0.1.1` is an optimized, ad-hoc signed Apple Silicon
+preview for local folders, mounted NAS shares and locally synced cloud folders.
+Its real-daemon and authenticated SMB acceptance evidence is retained in
+[the original release gates](docs/fork/mac-storage-release.md).
 
-Source addition, session-backed browsing and independent packaging are implemented.
-176 native library/binary tests and 25 core wire-contract tests pass. The
-real-daemon acceptance passes on local sources and authenticated SMB mounted on
-macOS. Packaged UI checks cover browsing, search, file opening, restart and
-disconnection. Version 0.1.1 is an optimized, ad-hoc signed local Mac preview.
-See [release gates](docs/fork/mac-storage-release.md) for current evidence and limits.
+Active branch `feature/direct-cloud-connections` builds on `5a0caa0416c7`.
+Version 0.2.0 implements direct, read-only Google Drive, OneDrive, R2 and
+S3-compatible connections. Metadata browsing does not sync accounts or download
+object contents/thumbnails. OAuth setup uses PKCE, state validation and an
+expiring local callback server; encrypted credentials and rotated refresh tokens
+persist daemon-side. Connections have independent UUID identities. Explicit
+file opening uses a bounded private cache, or Google's web viewer for native
+documents. NAS continues to use macOS mounting and the existing folder picker.
+
+DA-owned Google and Microsoft registrations exist, and both administrator
+sign-ins are complete. Private client configurations are outside source and
+bundles. Microsoft's public native registration accepts business and personal
+accounts without a client secret or tenant-wide file consent. Google Drive API
+enablement is awaiting the owner's explicit acceptance of the terms on its
+console page. No real provider account has yet completed this app's delegated
+consent. No live R2/S3 keys have been supplied.
+
+Observed verification: 188 native tests passed, three pre-existing ignored;
+26 wire-contract tests passed; 19 core cloud tests passed, one live S3 test
+ignored; all three final direct-backend tests passed. The real setup/server/S3
+integration passed (four checks including helper tests), as did the existing
+local-source acceptance against the updated debug daemon. TypeScript regeneration,
+format checks and native lint passed. Final core lint and optimized daemon/client
+packaging remain in progress.
+The new release is not yet installed or published. The integration fixture is
+not evidence of live Google, Microsoft, R2 or third-party S3 account access.
+See [cloud implementation and release gates](docs/fork/direct-cloud-connections.md).
 
 The upstream historical register follows.
 

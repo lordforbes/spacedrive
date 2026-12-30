@@ -1010,6 +1010,15 @@ fn volume_lists_decode() {
 	assert_eq!(mystery.volume_type, native::VolumeType::Unknown);
 	assert_eq!(mystery.disk_type, native::DiskType::Unknown);
 
+	// Cloud navigation must preserve the provider identifier, which can
+	// differ from the de-duplicated virtual mount point's display name.
+	let mut cloud = unknown.clone();
+	cloud.cloud_identifier = Some("bucket".to_string());
+	cloud.mount_point = PathBuf::from("s3://bucket-2");
+	let mirrored: native::Volume = decode(&cloud);
+	assert_eq!(mirrored.cloud_identifier.as_deref(), Some("bucket"));
+	assert_eq!(mirrored.mount_point, PathBuf::from("s3://bucket-2"));
+
 	// An older daemon wrote `is_online` for `is_mounted`.
 	let mut renamed = serde_json::to_value(&tracked).unwrap();
 	let mounted = renamed
@@ -1709,4 +1718,45 @@ fn native_track_source_uses_the_existing_wire_contract() {
 	assert_eq!(output.id, core.id);
 	assert_eq!(output.root, core.root);
 	assert_eq!(output.job_id, core.job_id);
+}
+
+#[test]
+fn direct_cloud_setup_and_open_contracts_match() {
+	use sd_core::ops::cloud::{
+		open::{CloudOpenInput, CloudOpenOutput},
+		setup::{CloudSetupInput, CloudSetupOutput},
+	};
+	let _: CloudSetupInput = agree(&native::CloudSetupInput {});
+	assert_eq!(
+		<native::CloudSetupInput as Op>::METHOD,
+		<CloudSetupInput as Wire>::METHOD
+	);
+	let mirrored: native::CloudSetupOutput = decode(&CloudSetupOutput {
+		url: "http://localhost:1234/s/fixture".into(),
+	});
+	assert_eq!(mirrored.url, "http://localhost:1234/s/fixture");
+	let path = native::SdPath::Cloud {
+		service: "gdrive".into(),
+		identifier: "connection-a".into(),
+		path: "/folder-id/file-id".into(),
+	};
+	let input: CloudOpenInput = agree(&native::CloudOpenInput { path });
+	assert!(input.path.is_cloud());
+	assert_eq!(
+		<native::CloudOpenInput as Op>::METHOD,
+		<CloudOpenInput as Wire>::METHOD
+	);
+	let local: native::CloudOpenOutput = decode(&CloudOpenOutput::Local {
+		path: PathBuf::from("/private/cache/report.pdf"),
+	});
+	assert_eq!(
+		local,
+		native::CloudOpenOutput::Local {
+			path: PathBuf::from("/private/cache/report.pdf")
+		}
+	);
+	let web: native::CloudOpenOutput = decode(&CloudOpenOutput::Web {
+		url: "https://docs.google.com/document/d/fixture/edit".into(),
+	});
+	assert!(matches!(web, native::CloudOpenOutput::Web { .. }));
 }

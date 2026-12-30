@@ -231,6 +231,7 @@ impl<S: RowSource> Frame<S> {
 	/// with W1-10; opening files and the context menu with W1-12.
 	fn handlers(&self, cell: gpui::Stateful<gpui::Div>, row: &Row) -> gpui::Stateful<gpui::Div> {
 		let (id, is_dir, path) = (row.id, row.is_dir, row.sd_path.clone());
+		let folder_name = row.name.to_string();
 		let (selection, session) = (self.selection.clone(), self.session.clone());
 		let right_selection = self.selection.clone();
 		let view = self.view.clone();
@@ -251,7 +252,10 @@ impl<S: RowSource> Frame<S> {
 			}
 			if double && is_dir && !multi {
 				let mode = ExplorerMode::Browse(path.clone());
-				session.update(cx, |session, cx| session.navigate(mode, cx));
+				session.update(cx, |session, cx| {
+					session.remember_cloud_label(&path, folder_name.clone());
+					session.navigate(mode, cx)
+				});
 			}
 		})
 		.on_mouse_down(MouseButton::Right, move |_, _, cx| {

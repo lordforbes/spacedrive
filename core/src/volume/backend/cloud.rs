@@ -96,11 +96,16 @@ impl CloudBackend {
 		client_secret: impl AsRef<str>,
 		root: Option<String>,
 	) -> Result<Self, VolumeError> {
-		let mut builder = opendal::services::Gdrive::default()
-			.access_token(access_token.as_ref())
-			.refresh_token(refresh_token.as_ref())
-			.client_id(client_id.as_ref())
-			.client_secret(client_secret.as_ref());
+		// OpenDAL accepts one authentication mode, not both tokens.
+		let mut builder = opendal::services::Gdrive::default();
+		if refresh_token.as_ref().is_empty() {
+			builder = builder.access_token(access_token.as_ref());
+		} else {
+			builder = builder
+				.refresh_token(refresh_token.as_ref())
+				.client_id(client_id.as_ref())
+				.client_secret(client_secret.as_ref());
+		}
 
 		if let Some(r) = &root {
 			builder = builder.root(r);
@@ -128,11 +133,17 @@ impl CloudBackend {
 		client_secret: impl AsRef<str>,
 		root: Option<String>,
 	) -> Result<Self, VolumeError> {
-		let mut builder = opendal::services::Onedrive::default()
-			.access_token(access_token.as_ref())
-			.refresh_token(refresh_token.as_ref())
-			.client_id(client_id.as_ref())
-			.client_secret(client_secret.as_ref());
+		let mut builder = opendal::services::Onedrive::default();
+		if refresh_token.as_ref().is_empty() {
+			builder = builder.access_token(access_token.as_ref());
+		} else {
+			builder = builder
+				.refresh_token(refresh_token.as_ref())
+				.client_id(client_id.as_ref());
+			if !client_secret.as_ref().is_empty() {
+				builder = builder.client_secret(client_secret.as_ref());
+			}
+		}
 
 		if let Some(r) = &root {
 			builder = builder.root(r);
@@ -378,6 +389,7 @@ impl VolumeBackend for CloudBackend {
 			};
 
 			entries.push(RawDirEntry {
+				provider_id: None,
 				name,
 				kind,
 				size: metadata.content_length(),
@@ -754,6 +766,26 @@ mod tests {
 			"etag",
 		));
 		assert!(matches!(changed, VolumeError::PreconditionFailed(_)));
+	}
+
+	#[tokio::test]
+	async fn oauth_builders_use_one_token_mode() {
+		assert!(
+			CloudBackend::new_google_drive("access", "refresh", "client", "secret", None)
+				.await
+				.is_ok()
+		);
+		assert!(CloudBackend::new_google_drive("access", "", "", "", None)
+			.await
+			.is_ok());
+		assert!(
+			CloudBackend::new_onedrive("access", "refresh", "client", "", None)
+				.await
+				.is_ok()
+		);
+		assert!(CloudBackend::new_onedrive("access", "", "", "", None)
+			.await
+			.is_ok());
 	}
 
 	// Note: These tests require actual cloud credentials and are disabled by default

@@ -35,7 +35,13 @@ impl From<&File> for Row {
 			kind: file.content_kind,
 			is_dir: file.is_dir(),
 			size: file.size,
-			modified: file.modified_at.clone().into(),
+			modified: if matches!(file.sd_path, sd_native_services::wire::SdPath::Cloud { .. })
+				&& file.modified_at.starts_with("1970-01-01T00:00:00")
+			{
+				String::new().into()
+			} else {
+				file.modified_at.clone().into()
+			},
 			tags: file.tags.clone(),
 		}
 	}

@@ -54,6 +54,8 @@ pub struct Sidebar {
 	add_message: Option<String>,
 	add_failed: bool,
 	_add_task: Option<Task<()>>,
+	adding_cloud: bool,
+	_cloud_task: Option<Task<()>>,
 }
 
 impl Sidebar {
@@ -74,6 +76,8 @@ impl Sidebar {
 			add_message: None,
 			add_failed: false,
 			_add_task: None,
+			adding_cloud: false,
+			_cloud_task: None,
 		}
 	}
 
@@ -161,8 +165,20 @@ impl Sidebar {
 	}
 
 	fn open(&mut self, target: SdPath, cx: &mut Context<Self>) {
+		let label = match &target {
+			SdPath::Cloud { identifier, .. } => self
+				.data
+				.volumes
+				.iter()
+				.find(|volume| volume.cloud_identifier.as_ref() == Some(identifier))
+				.map(|volume| volume.name.clone()),
+			_ => None,
+		};
 		if let Some(session) = &self.session {
 			session.update(cx, |session, cx| {
+				if let Some(label) = label {
+					session.remember_cloud_label(&target, label);
+				}
 				session.navigate(ExplorerMode::Browse(target), cx)
 			});
 		}
@@ -265,6 +281,33 @@ impl Sidebar {
 		}));
 	}
 
+	fn cloud_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		if self.adding_cloud {
+			return;
+		}
+		let Some(wcx) = WindowCx::get(window, cx).cloned() else {
+			return;
+		};
+		let Some(library) = wcx.library_id else {
+			return;
+		};
+		self.adding_cloud = true;
+		self.add_message = None;
+		self.add_failed = false;
+		cx.notify();
+		self._cloud_task=Some(cx.spawn(async move |this,cx| {
+			let answer=runtime().spawn(async move {wcx.clients.sidebar.cloud_setup(library).await}).await;
+			let _=this.update(cx,|this,cx|{
+				this.adding_cloud=false;
+				match answer {
+					Ok(Ok(setup))=>cx.open_url(&setup.url),
+					_=>{this.add_failed=true;this.add_message=Some("Cloud setup could not start. Check that this preview's updated daemon is running.".into());}
+				}
+				cx.notify();
+			});
+		}));
+	}
+
 	fn source_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
 		let theme = cx.theme();
 		let enabled = self.serving.is_some() && !self.adding;
@@ -276,8 +319,14 @@ impl Sidebar {
                 .cursor_pointer().hover(move |style| style.bg(fill))
                 .on_click(cx.listener(|this, _, window, cx| this.add_source(window, cx)))
                 .child(if self.adding { "Adding…" } else { "Add folder or drive…" }))
+            .child(div().id("cloud-connections").role(gpui::Role::Button).aria_label("Cloud connections").px(gpui::px(8.0)).py(gpui::px(6.0))
+                .rounded(gpui::px(6.0)).border_1().border_color(theme.app_line)
+                .text_color(if self.serving.is_some() { theme.sidebar_ink } else { theme.sidebar_ink_faint })
+                .cursor_pointer().hover(move |style| style.bg(fill))
+                .on_click(cx.listener(|this, _, window, cx| this.cloud_setup(window,cx)))
+                .child(if self.adding_cloud { "Opening cloud setup…" } else { "Cloud connections…" }))
             .child(div().text_size(gpui::px(11.0)).text_color(theme.sidebar_ink_faint)
-                .child("NAS: connect in Finder (⌘K), then select the mounted share. Cloud: select a locally synced folder. Adds names and metadata; files stay in place."))
+                .child("NAS: connect in Finder (⌘K), then add the mounted share. Cloud connections browse online without syncing files."))
             .children(self.add_message.as_ref().map(|message|
                 div().text_size(gpui::px(11.0))
                     .text_color(if self.add_failed { theme.status_error } else { theme.sidebar_ink_dull })

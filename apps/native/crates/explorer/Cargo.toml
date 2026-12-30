@@ -14,6 +14,7 @@ preview = ["sd-native-ui/preview", "sd-native-services/test-support", "dep:tokio
 # another feature crate. crates/model/tests/dependency_direction.rs checks it.
 [dependencies]
 gpui               = { workspace = true }
+uuid               = { workspace = true }
 sd-native-model    = { path = "../model" }
 sd-native-services = { path = "../services" }
 sd-native-theme    = { path = "../theme" }
