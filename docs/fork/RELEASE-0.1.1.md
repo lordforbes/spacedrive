@@ -1,4 +1,4 @@
-# Spacedrive DA Preview 0.1.0
+# Spacedrive DA Preview 0.1.1
 
 Independent Apple Silicon Mac preview for one catalogue across local folders,
 mounted NAS shares, and cloud-provider folders already available through macOS.
@@ -43,3 +43,9 @@ zlog, ztracing and ztracing_macro are among the native UI's dependencies; their
 license texts and source references are included. Upstream project notices are
 preserved. This release delivers a build locally on the owner's Mac; it does
 not publish a notarized public Mac installer.
+
+The 0.1.0 source checkpoint recorded the main executable's hash before outer
+bundle signing, so that metadata did not match the signed executable. It was
+caught before installation. Version 0.1.1 keeps the sealed manifest's sidecar
+hashes inside the app and records all final binary hashes in the adjacent
+`release-manifest.json` after signing. The archive checksum covers the final ZIP.

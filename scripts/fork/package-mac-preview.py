@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM = "628114d17c1789bdcccabf1991c5f14793d921a4"
+VERSION = "0.1.1"
 
 
 def run(*args):
@@ -56,13 +57,13 @@ def main():
         shutil.copy2(ROOT / name, resources / name)
     shutil.copy2(ROOT / "docs/fork/USING-THE-MAC-PREVIEW.md", resources / "PREVIEW.md")
     shutil.copytree(args.notices, resources / "ThirdPartyLicenses")
-    shutil.copy2(ROOT / "docs/fork/RELEASE-0.1.0.md", resources / "RELEASE-NOTES.md")
+    shutil.copy2(ROOT / "docs/fork/RELEASE-0.1.1.md", resources / "RELEASE-NOTES.md")
     revision = run("git", "rev-parse", "HEAD")
     info = dict(
         CFBundleName="Spacedrive DA Preview", CFBundleDisplayName="Spacedrive DA Preview",
         CFBundleIdentifier="com.digitalass.spacedrive", CFBundleExecutable="spacedrive-native",
         CFBundleIconFile="icon", CFBundlePackageType="APPL",
-        CFBundleShortVersionString="0.1.0", CFBundleVersion="1", SDNativeSha=revision[:8],
+        CFBundleShortVersionString=VERSION, CFBundleVersion="2", SDNativeSha=revision[:8],
         LSMinimumSystemVersion="13.0", NSHighResolutionCapable=True,
         NSDesktopFolderUsageDescription="Browse folders you choose to add to your library.",
         NSDocumentsFolderUsageDescription="Browse folders you choose to add to your library.",
@@ -78,7 +79,9 @@ def main():
         dirty=bool(run("git", "status", "--porcelain")), upstream_sidecars=UPSTREAM,
         profile="release-optimized", architecture=run("lipo", "-archs", str(macos / "spacedrive-native")),
         signing="ad-hoc", notarized=False,
-        binaries={p.name: digest(p) for p in macos.iterdir()},
+        # Signing the outer bundle rewrites the main executable's signature.
+        # Only unchanged sidecars can be hashed inside the sealed manifest.
+        sidecar_binaries={name: digest(macos / name) for name in ("sd-daemon", "sd-cli")},
         source_url=f"https://github.com/lordforbes/spacedrive/tree/{revision}",
         dependencies="ThirdPartyLicenses/inventory.json",
         rustc=run("rustc", "--version"),
@@ -91,9 +94,16 @@ def main():
     # receive an ad-hoc signature. There is no quarantine or Gatekeeper bypass.
     subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-    archive = args.out / "Spacedrive-DA-Preview-0.1.0-arm64.zip"
+    archive = args.out / f"Spacedrive-DA-Preview-{VERSION}-arm64.zip"
     subprocess.run(["ditto", "-c", "-k", "--keepParent", str(app), str(archive)], check=True)
-    archive.with_suffix(".zip.sha256").write_text(f"{digest(archive)}  {archive.name}\n")
+    archive_hash = digest(archive)
+    archive.with_suffix(".zip.sha256").write_text(f"{archive_hash}  {archive.name}\n")
+    # Final executable hashes live outside the signed bundle, avoiding a
+    # circular dependency between its manifest and the code signature.
+    release_manifest = dict(manifest, version=VERSION,
+        binaries={p.name: digest(p) for p in macos.iterdir()},
+        archive=archive.name, archive_sha256=archive_hash)
+    (args.out / "release-manifest.json").write_text(json.dumps(release_manifest, indent=2) + "\n")
     print(archive)
 
 

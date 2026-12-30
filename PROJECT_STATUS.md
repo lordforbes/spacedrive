@@ -10,7 +10,7 @@ Source addition, session-backed browsing and independent packaging are implement
 176 native library/binary tests and 25 core wire-contract tests pass. The
 real-daemon acceptance passes on local sources and authenticated SMB mounted on
 macOS. Packaged UI checks cover browsing, search, file opening, restart and
-disconnection. Version 0.1.0 is an optimized, ad-hoc signed local Mac preview.
+disconnection. Version 0.1.1 is an optimized, ad-hoc signed local Mac preview.
 See [release gates](docs/fork/mac-storage-release.md) for current evidence and limits.
 
 The upstream historical register follows.

@@ -48,7 +48,7 @@
   },
   "distribution": {
     "state": "release prepared",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "architecture": "arm64",
     "profile": "release-optimized",
     "signing": "ad-hoc",

@@ -49,7 +49,7 @@ through their provider; a searchable catalogue does not guarantee offline bytes.
 - The GPUI runtime-shader feature supports building with Command Line Tools,
   without requiring the offline Metal compiler from a full Xcode installation.
 
-Validated release 0.1.0: 176 native library/binary tests pass (3 pre-existing
+Validated release 0.1.1: 176 native library/binary tests pass (3 pre-existing
 ignored cases), all 25 core wire-contract tests pass, and the real-daemon
 acceptance passes on both local roots and a Mac-mounted authenticated SMB share.
 The packaged UI was checked for source addition, nested browsing, history,
