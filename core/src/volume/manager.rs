@@ -986,11 +986,7 @@ impl VolumeManager {
 		}
 
 		// Check for removed volumes
-		let removed_fingerprints: Vec<_> = current_volumes
-			.keys()
-			.filter(|fp| !seen_fingerprints.contains(fp))
-			.cloned()
-			.collect();
+		let removed_fingerprints = absent_detected_volumes(&current_volumes, &seen_fingerprints);
 
 		for fingerprint in removed_fingerprints {
 			if let Some(removed_volume) = current_volumes.remove(&fingerprint) {
@@ -2595,6 +2591,22 @@ fn spelled_under(mount_point: &Path, path: &Path) -> Option<PathBuf> {
 	same_file(&target, &found).then_some(candidate)
 }
 
+/// Physical discovery cannot observe cloud adapters; their connection lifecycle
+/// is controlled by account setup and disconnect, not disk mount notifications.
+fn absent_detected_volumes(
+	volumes: &HashMap<VolumeFingerprint, Volume>,
+	seen: &std::collections::HashSet<VolumeFingerprint>,
+) -> Vec<VolumeFingerprint> {
+	volumes
+		.iter()
+		.filter(|(fingerprint, volume)| {
+			volume.volume_type != crate::domain::volume::VolumeType::Cloud
+				&& !seen.contains(*fingerprint)
+		})
+		.map(|(fingerprint, _)| fingerprint.clone())
+		.collect()
+}
+
 /// Whether two stat results describe the same directory.
 fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
 	#[cfg(unix)]
@@ -2612,6 +2624,35 @@ fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
 #[cfg(test)]
 mod spelling {
 	use super::*;
+
+	#[test]
+	fn cloud_connections_survive_disk_refresh_while_unmounted_nas_is_removed() {
+		use crate::domain::volume::VolumeType;
+		let device = Uuid::new_v4();
+		let mut volumes = HashMap::new();
+		for (name, kind) in [
+			("cloud", VolumeType::Cloud),
+			("nas", VolumeType::Network),
+			("external", VolumeType::External),
+			("present", VolumeType::Primary),
+		] {
+			let fingerprint = VolumeFingerprint(name.into());
+			let mut volume = Volume::new(
+				device,
+				fingerprint.clone(),
+				name.into(),
+				PathBuf::from(name),
+			);
+			volume.volume_type = kind;
+			volumes.insert(fingerprint, volume);
+		}
+		let seen = [VolumeFingerprint("present".into())].into_iter().collect();
+		let missing = absent_detected_volumes(&volumes, &seen);
+		assert_eq!(missing.len(), 2);
+		assert!(missing.contains(&VolumeFingerprint("nas".into())));
+		assert!(missing.contains(&VolumeFingerprint("external".into())));
+		assert!(!missing.contains(&VolumeFingerprint("cloud".into())));
+	}
 
 	/// A directory reached through a firmlink is on the volume, and cannot be
 	/// made relative to its mount point without being rewritten first.

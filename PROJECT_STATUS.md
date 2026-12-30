@@ -42,6 +42,15 @@ organisation-wide consent unchecked. Google API terms approval is still pending.
 not evidence of live Google, Microsoft, R2 or third-party S3 account access.
 See [cloud implementation and release gates](docs/fork/direct-cloud-connections.md).
 
+Live follow-up: the owner approved Google Drive API enablement and Microsoft
+account-only consent. Drive API is enabled; Microsoft token exchange and initial
+metadata validation succeeded. Subsequent live browsing exposed physical refresh
+removing cloud adapters from memory. The 0.2.1 fix excludes cloud volumes from disk
+absence reconciliation while retaining normal NAS/external removal; regression
+verification and replacement packaging are in progress. Google account-level
+read consent is prepared under the existing shared MailCraft project branding,
+awaiting the owner's separate approval. No Google account token has been issued.
+
 The upstream historical register follows.
 
 > Last updated: 2026-12-04
