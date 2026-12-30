@@ -11,7 +11,7 @@
   "core_cloud_unit": {
     "passed": 19,
     "ignored": 1,
-    "log": "/tmp/spacedrive-direct-cloud-core-final.log"
+    "log": "/tmp/spacedrive-cloud-core-final-verified.log"
   },
   "direct_backend_unit": {
     "passed": 3,
@@ -50,5 +50,9 @@
     "state": "Optimized native client built; daemon building; not installed or published",
     "signing": "ad-hoc",
     "notarized": false
+  },
+  "core_clippy": {
+    "state": "passed",
+    "log": "/tmp/spacedrive-cloud-core-clippy-final.log"
   }
 }

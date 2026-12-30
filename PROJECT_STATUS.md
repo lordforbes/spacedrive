@@ -29,8 +29,8 @@ Observed verification: 188 native tests passed, three pre-existing ignored;
 ignored; all three final direct-backend tests passed. The real setup/server/S3
 integration passed (four checks including helper tests), as did the existing
 local-source acceptance against the updated debug daemon. TypeScript regeneration,
-format checks and native lint passed. Final core lint and optimized daemon/client
-packaging remain in progress.
+format checks, native lint and final core lint passed. Optimized daemon packaging
+and installed-app acceptance remain in progress.
 The new release is not yet installed or published. The integration fixture is
 not evidence of live Google, Microsoft, R2 or third-party S3 account access.
 See [cloud implementation and release gates](docs/fork/direct-cloud-connections.md).

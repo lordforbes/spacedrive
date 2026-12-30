@@ -240,7 +240,7 @@ async fn direct_cloud_accounts_stay_separate_and_only_opened_files_download() ->
 	);
 	restored
 		.load_cloud_volumes_from_db(
-			&[harness.library.clone()],
+			std::slice::from_ref(&harness.library),
 			harness.core.context.key_manager.clone(),
 		)
 		.await?;

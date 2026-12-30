@@ -82,7 +82,7 @@ foreign-origin rejection, library isolation, zero object downloads while browsin
 and selected-file-only downloading. Local-source regression acceptance also
 passed. TypeScript regeneration, formatting and native lint passed. License
 notices include a version-pinned upstream MIT supplement for the new OAuth
-dependency. Remaining checks are final core lint, optimized daemon packaging,
+dependency. Final core lint passed. Remaining checks are optimized daemon packaging,
 signature/provenance verification and installed-app acceptance. The integration uses local S3 fixtures and cannot certify live
 Google/Microsoft/R2/third-party S3 accounts. Live OAuth consent and provider
 access must be recorded separately when authorized and available.
