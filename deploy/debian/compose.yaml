@@ -1,0 +1,38 @@
+services:
+  spacedrive:
+    image: spacedrive-da-server:preview
+    build:
+      context: ../..
+      dockerfile: deploy/debian/Dockerfile
+      args:
+        SD_GIT_SHA: ${SD_GIT_SHA:-unrecorded}
+        CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-4}
+    restart: unless-stopped
+    ports:
+      - "${SD_BIND_IP:-127.0.0.1}:${SD_PORT:-8080}:8080"
+    environment:
+      SD_AUTH: ${SD_AUTH:?Set a unique owner login in the private .env file}
+      SD_PUBLIC_URL: ${SD_PUBLIC_URL:-}
+      SD_P2P: "false"
+      SD_INDEX_DEFAULT_SOURCES: "false"
+      RUST_LOG: info
+    volumes:
+      - spacedrive-data:/data
+      # Mount NAS shares on Debian first; expose selected folders read-only.
+      # - /mnt/nas-share:/storage/nas:ro
+      # - /srv/files:/storage/local:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/health | grep -Eq '^(200|401)$$'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+volumes:
+  spacedrive-data:

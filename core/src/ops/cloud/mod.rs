@@ -1,5 +1,6 @@
 //! Direct cloud browsing and browser-based account setup.
 
+pub mod browser_open;
 pub mod open;
 pub mod setup;
 

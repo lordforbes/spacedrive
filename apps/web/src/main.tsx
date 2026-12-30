@@ -7,7 +7,7 @@ import {
 	Shell,
 	SpacedriveProvider,
 } from "@sd/interface";
-import type { Platform } from "@sd/interface/platform";
+import type { Platform } from "@sd/interface";
 import { SpacedriveClient, HttpTransport } from "@sd/ts-client";
 import { platform } from "./platform";
 import "./index.css";

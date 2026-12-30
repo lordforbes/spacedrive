@@ -35,6 +35,7 @@ use tower_http::services::ServeFile;
 use tracing::{info, warn};
 
 mod auth;
+mod cloud;
 mod login_limit;
 
 /// Embedded web UI assets, built from `apps/web` via `bun run build`.
@@ -50,6 +51,7 @@ struct WebAssets;
 
 #[derive(Clone)]
 struct AppState {
+	cloud: Arc<cloud::Gateway>,
 	socket_addr: String,
 	data_dir: PathBuf,
 }
@@ -600,13 +602,19 @@ struct Args {
 	/// Enable P2P networking
 	#[arg(long, env = "SD_P2P", default_value = "true")]
 	p2p: bool,
+
+	/// Opt in to indexing the service account's default folders.
+	#[arg(long, env = "SD_INDEX_DEFAULT_SOURCES", default_value_t = false)]
+	index_default_sources: bool,
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
 	sd_core::build_info::set(sd_core::build_info::BuildInfo {
 		built_at: sd_build_stamp::BUILT_AT,
-		git_sha: sd_build_stamp::GIT_SHA,
+		git_sha: option_env!("SD_GIT_SHA")
+			.filter(|value| !value.is_empty())
+			.unwrap_or(sd_build_stamp::GIT_SHA),
 	});
 
 	// Initialize logging
@@ -673,8 +681,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 	}
 
 	// Start the daemon if not already running
-	let daemon_handle =
-		start_daemon_if_needed(socket_addr.clone(), data_dir.clone(), args.p2p).await?;
+	let daemon_handle = start_daemon_if_needed(
+		socket_addr.clone(),
+		data_dir.clone(),
+		args.p2p,
+		args.index_default_sources,
+	)
+	.await?;
 
 	// Tiles, sidecars and extension bundles are read from the daemon's data
 	// directory, which is not ours when we reused a daemon another client
@@ -704,12 +717,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 	// Build HTTP router
 	let auth_state = auth::AuthState::new(auth);
 	let state = AppState {
+		cloud: cloud::Gateway::new(std::env::var("SD_PUBLIC_URL").ok().as_deref())?,
 		socket_addr: socket_addr.clone(),
 		data_dir: data_dir.clone(),
 	};
 
 	let app = Router::new()
 		.route("/health", get(health))
+		.route("/cloud/setup", post(cloud::start))
+		.route("/cloud/setup/:key", get(cloud::view))
+		.route(
+			"/cloud/setup/:key/*tail",
+			get(cloud::proxy).post(cloud::proxy),
+		)
+		.route("/oauth/:provider/callback", get(cloud::callback))
+		.route("/cloud/open", post(cloud::open))
+		.route("/cloud/open/:ticket", get(cloud::open_status))
+		.route("/cloud/download/:token", get(cloud::download))
 		.route("/rpc", post(daemon_rpc))
 		.route("/events", get(events_sse))
 		.route(
@@ -800,6 +824,7 @@ async fn start_daemon_if_needed(
 	socket_addr: String,
 	data_dir: PathBuf,
 	enable_p2p: bool,
+	index_default_sources: bool,
 ) -> Result<Option<Arc<RwLock<tokio::task::JoinHandle<()>>>>, Box<dyn std::error::Error>> {
 	// Something already listening is a daemon this process cannot replace,
 	// whether or not it answers us.
@@ -827,7 +852,7 @@ async fn start_daemon_if_needed(
 			socket_addr_clone,
 			data_dir_clone,
 			enable_p2p,
-			true, // Index the default places, as the desktop app does
+			index_default_sources,
 		)
 		.await
 		{

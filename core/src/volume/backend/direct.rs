@@ -105,7 +105,7 @@ pub async fn exchange_code(
 		("code_verifier", verifier),
 		("redirect_uri", redirect),
 	];
-	if service == CloudServiceType::GoogleDrive {
+	if service == CloudServiceType::GoogleDrive || !client_secret.is_empty() {
 		form.push(("client_secret", client_secret));
 	}
 	let response = http_client()?
@@ -243,6 +243,9 @@ impl DirectBackend {
 			form.push(("client_secret", client_secret.as_str()));
 		} else {
 			form.push(("scope", MICROSOFT_SCOPE));
+			if !client_secret.is_empty() {
+				form.push(("client_secret", client_secret.as_str()));
+			}
 		}
 		let response = self
 			.client

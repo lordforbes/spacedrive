@@ -15,6 +15,10 @@ use sd_core::{
 	infra::{action::LibraryAction, api::SessionContext, query::LibraryQuery},
 	ops::{
 		cloud::{
+			browser_open::{
+				CloudOpenStartAction, CloudOpenStartInput, CloudOpenState, CloudOpenStatusQuery,
+				CloudOpenTicket,
+			},
 			open::{CloudOpenInput, CloudOpenOutput, CloudOpenQuery},
 			setup::{CloudSetupAction, CloudSetupInput},
 		},
@@ -297,6 +301,34 @@ async fn direct_cloud_accounts_stay_separate_and_only_opened_files_download() ->
 	assert_eq!(tokio::fs::read(&path).await?, b"fixture");
 	assert!(reads.load(Ordering::SeqCst) >= 1);
 	assert_eq!(mutations.load(Ordering::SeqCst), 0);
+	let ticket = CloudOpenStartAction::from_input(CloudOpenStartInput {
+		path: file.clone().unwrap(),
+	})
+	.map_err(anyhow::Error::msg)?
+	.execute(harness.library.clone(), harness.core.context.clone())
+	.await?;
+	let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+	loop {
+		let status = CloudOpenStatusQuery::from_input(CloudOpenTicket {
+			ticket: ticket.ticket,
+		})?
+		.execute(harness.core.context.clone(), session.clone())
+		.await?;
+		match status.state {
+			CloudOpenState::Ready => {
+				assert_eq!(
+					tokio::fs::read(status.local_path.unwrap()).await?,
+					b"fixture"
+				);
+				break;
+			}
+			CloudOpenState::Failed => panic!("Selected-file browser job failed"),
+			CloudOpenState::Pending => {
+				assert!(std::time::Instant::now() < deadline);
+				tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+			}
+		}
+	}
 	let other = harness
 		.core
 		.libraries
@@ -308,6 +340,12 @@ async fn direct_cloud_accounts_stay_separate_and_only_opened_files_download() ->
 		.await?;
 	let mut foreign = session.clone();
 	foreign.current_library_id = Some(other.id());
+	assert!(CloudOpenStatusQuery::from_input(CloudOpenTicket {
+		ticket: ticket.ticket
+	})?
+	.execute(harness.core.context.clone(), foreign.clone())
+	.await
+	.is_err());
 	assert!(DirectoryListingQuery::new(file.unwrap())
 		.execute(harness.core.context.clone(), foreign)
 		.await

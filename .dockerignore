@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/target
+**/.cache
+**/.env
+**/.env.*
+**/cloud-client-config
+**/*.sdlibrary
+dist
+apps/web/dist
+.DS_Store
+
+web-dependency-notices

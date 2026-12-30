@@ -1159,6 +1159,14 @@ export type CloudOpenInput = { path: SdPath };
 
 export type CloudOpenOutput = { Local: { path: string } } | { Web: { url: string } };
 
+export type CloudOpenStartInput = { path: SdPath };
+
+export type CloudOpenState = "pending" | "ready" | "failed";
+
+export type CloudOpenStatus = { state: CloudOpenState; url: string | null; local_path: string | null; message: string | null };
+
+export type CloudOpenTicket = { ticket: string };
+
 export type CloudOrgStatus = { org_id: string; device_id: string; signed_in: boolean; 
 /**
  * The server reported this device's record revoked in the org.
@@ -9540,6 +9548,7 @@ export type LibraryAction =
   |  { type: 'clients.register'; input: RegisterClientInput; output: RegisterClientOutput }
   |  { type: 'clients.revoke'; input: RevokeClientInput; output: RevokeClientOutput }
   |  { type: 'clients.roots.revoke'; input: RevokeClientRootInput; output: RevokeClientRootOutput }
+  |  { type: 'cloud.open_start'; input: CloudOpenStartInput; output: CloudOpenTicket }
   |  { type: 'cloud.setup'; input: CloudSetupInput; output: CloudSetupOutput }
   |  { type: 'config.library.update'; input: UpdateLibraryConfigInput; output: UpdateLibraryConfigOutput }
   |  { type: 'decisions.backend.configure'; input: DecisionBackendConfigureInput; output: DecisionBackendStatus }
@@ -9679,6 +9688,7 @@ export type LibraryQuery =
   |  { type: 'clients.prompts.list'; input: ListPromptsInput; output: ListPromptsOutput }
   |  { type: 'clients.whoami'; input: WhoamiInput; output: WhoamiOutput }
   |  { type: 'cloud.open'; input: CloudOpenInput; output: CloudOpenOutput }
+  |  { type: 'cloud.open_status'; input: CloudOpenTicket; output: CloudOpenStatus }
   |  { type: 'config.library.get'; input: GetLibraryConfigQueryInput; output: LibrarySettingsOutput }
   |  { type: 'decisions.get'; input: DecisionGetInput; output: DecisionGetOutput }
   |  { type: 'decisions.schemas.list'; input: DecisionSchemasInput; output: DecisionSchemasOutput }
@@ -9855,6 +9865,7 @@ export const WIRE_METHODS = {
     'clients.register': 'action:clients.register.input',
     'clients.revoke': 'action:clients.revoke.input',
     'clients.roots.revoke': 'action:clients.roots.revoke.input',
+    'cloud.open_start': 'action:cloud.open_start.input',
     'cloud.setup': 'action:cloud.setup.input',
     'config.library.update': 'action:config.library.update.input',
     'decisions.backend.configure': 'action:decisions.backend.configure.input',
@@ -9994,6 +10005,7 @@ export const WIRE_METHODS = {
     'clients.prompts.list': 'query:clients.prompts.list',
     'clients.whoami': 'query:clients.whoami',
     'cloud.open': 'query:cloud.open',
+    'cloud.open_status': 'query:cloud.open_status',
     'config.library.get': 'query:config.library.get',
     'decisions.get': 'query:decisions.get',
     'decisions.schemas.list': 'query:decisions.schemas.list',

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { File, LocalPathInput, LocalPathOutput } from "@sd/ts-client";
+import type { File, LocalPathInput, LocalPathOutput, StreamUrlInput, StreamUrlOutput, CloudOpenTicket, CloudOpenStatus } from "@sd/ts-client";
 import { WIRE_METHODS } from "@sd/ts-client";
 import { toast } from "@spacedrive/primitives";
 import { usePlatform, type OpenResult } from "../contexts/PlatformContext";
@@ -53,6 +53,62 @@ export function useOpenWith(files: File[]) {
 	};
 
 	const openWithDefault = async (file: File) => {
+		if (platform.platform === 'web') {
+			const tab = window.open('about:blank', '_blank');
+			if (tab) tab.opener = null;
+			try {
+				let target: string;
+				if ('Cloud' in file.sd_path) {
+					const library = client.getCurrentLibraryId();
+					if (!library) throw new Error('Choose a library first');
+					const response = await fetch('/cloud/open', {
+						method: 'POST',
+						headers: {'Content-Type': 'application/json'},
+						credentials: 'same-origin',
+						body: JSON.stringify({
+							library_id: library,
+							path: file.sd_path
+						})
+					});
+					if (!response.ok) throw new Error(await response.text());
+					const ticket: CloudOpenTicket = await response.json();
+					let prepared: string | null = null;
+					for (let attempt = 0; attempt < 240; attempt++) {
+						const statusResponse = await fetch(`/cloud/open/${encodeURIComponent(ticket.ticket)}?library_id=${encodeURIComponent(library)}`, {credentials: 'same-origin', cache: 'no-store'});
+						if (!statusResponse.ok) throw new Error(await statusResponse.text());
+						const status: CloudOpenStatus = await statusResponse.json();
+						if (status.state === 'failed') throw new Error(status.message ?? 'Could not prepare the selected file');
+						if (status.state === 'ready') {prepared = status.url;break;}
+						if (tab?.closed) throw new Error('File opening was closed');
+						await new Promise(resolve => setTimeout(resolve, 1000));
+					}
+					if (!prepared) throw new Error('File preparation timed out; retry opening it');
+					target = prepared;
+					if (
+						typeof target !== 'string' ||
+						(!target.startsWith('/cloud/download/') &&
+							!/^https:\/\/(docs|drive)\.google\.com\//.test(
+								target
+							))
+					)
+						throw new Error('Invalid file opening address');
+				} else {
+					const result = await client.execute<
+						StreamUrlInput,
+						StreamUrlOutput
+					>(WIRE_METHODS.coreQueries['files.stream_url'], {
+						path: file.sd_path
+					});
+					target = platform.shareUrl?.(result.url) ?? result.url;
+				}
+				if (tab) tab.location.replace(target);
+				else window.location.assign(target);
+			} catch (error) {
+				tab?.close();
+				toast.error(`Failed to open file: ${error}`);
+			}
+			return;
+		}
 		if (!platform.openPathDefault) {
 			toast.error("Opening files is not supported on this platform");
 			return;

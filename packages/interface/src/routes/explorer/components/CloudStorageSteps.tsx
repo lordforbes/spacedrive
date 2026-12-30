@@ -1,3 +1,5 @@
+import { CloudConnectionsButton } from "../../../components/CloudConnectionsButton";
+import { usePlatform } from "../../../contexts/PlatformContext";
 import { useForm } from "react-hook-form";
 import { CloudArrowUp } from "@phosphor-icons/react";
 import { Input, Label } from "@spacedrive/primitives";
@@ -54,6 +56,13 @@ export function CloudProviderGrid({
 }: {
 	onSelect: (provider: CloudProvider) => void;
 }) {
+	const platform = usePlatform();
+	if (platform.platform === "web") {
+		return <div className="space-y-3">
+			<p className="text-sm text-ink-dull">Connect Google Drive, OneDrive, R2 or S3 with read-only access in a separate setup tab. Return here after connecting.</p>
+			<CloudConnectionsButton />
+		</div>;
+	}
 	return (
 		<div className="grid max-h-[400px] grid-cols-3 gap-3 overflow-y-auto pr-1">
 			{cloudProviders.map((provider) => (

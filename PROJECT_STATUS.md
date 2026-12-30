@@ -51,6 +51,38 @@ verification and replacement packaging are in progress. Google account-level
 read consent is prepared under the existing shared MailCraft project branding,
 awaiting the owner's separate approval. No Google account token has been issued.
 
+## Debian browser-server work (active)
+
+The owner selected Debian with a browser interface, moving storage, credentials
+and indexing to the server. Target: Debian 13.8 x86-64 LXC, 2 vCPUs / 2 GiB RAM /
+1 GiB swap / 40 GiB disk, reachable over the owner's private LAN/VPN. Host addresses and account details
+are kept in private inventory outside Git. The owner installed the Mac's existing
+public key; the configured SSH alias now works with strict verification. The alias and prior
+SSH configuration backup are private on the owner's Mac.
+
+Branch `feature/debian-cloud-server` builds on `2ecc3e1`. The web production
+bundle builds. Server cloud setup now proxies only daemon-issued loopback
+capabilities behind existing authentication, validates browser Origin against
+administrator SD_PUBLIC_URL, uses server web callbacks and private web-client
+configuration, and serves only selected files through bounded cache/download
+links. Selected-file preparation uses bounded polling tickets for tunnel compatibility.
+Four gateway origin/header/path-isolation tests and four core integration checks
+passed, including queued file preparation and cross-library isolation. Generated
+TypeScript and the production web build pass. Interface type checking reports
+the same 841 baseline diagnostics with no additional diagnostics. A Debian ARM64
+prototype passed authenticated startup, setup and foreign-origin rejection; the
+final x86-64 package and deployment verification remain in progress.
+
+The Mac lifecycle fix is installed as 0.2.1. Live OneDrive metadata browsing,
+cursor paging, child navigation, read-only status and survival
+through physical refresh passed without file-content downloads. The original
+0.1.1 and 0.2.0 app/data backups remain private. Google API is enabled and the
+console confirms Standard Tier. The old Mac Google-consent question is superseded
+by the server web flow; no Google file-access grant was accepted. The final
+Cloudflare Tunnel HTTPS hostname is still needed for web OAuth registration.
+No server application, network, tunnel or Proxmox settings have been changed.
+See deploy/debian/README.md for configuration, data boundaries and remaining gates.
+
 The upstream historical register follows.
 
 > Last updated: 2026-12-04

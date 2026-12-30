@@ -20,12 +20,12 @@ import FolderIcon from '@sd/assets/icons/Folder.webp';
 import HomeIcon from '@sd/assets/icons/Home.webp';
 import type {
 	Device,
+	LayoutGroup,
+	LayoutItem as LayoutItemType,
 	SdPath,
 	SearchTagsInput,
 	SearchTagsOutput,
-	SourceInfo,
-	LayoutGroup,
-	LayoutItem as LayoutItemType
+	SourceInfo
 } from '@sd/ts-client';
 import {useSidebarStore} from '@sd/ts-client';
 import {CircleButton} from '@spacedrive/primitives';
@@ -48,6 +48,7 @@ import {
 	useExplorer
 } from '../../routes/explorer/context';
 import {Thumb} from '../../routes/explorer/File/Thumb';
+import {CloudConnectionsButton} from '../CloudConnectionsButton';
 import {useJobCounts} from '../JobManager/hooks/JobsContext';
 import {PairingModal} from '../modals/PairingModal';
 import {
@@ -57,15 +58,15 @@ import {
 	type SourceAvailability
 } from '../Sources/sourceAvailability';
 import {sourceIcon} from '../Sources/sourceIcon';
+import {SpacesSection} from '../Spaces/SpacesSection';
 import {useSyncCount} from '../SyncMonitor/hooks/useSyncCount';
-import {TagDot, tagColor} from '../Tags';
+import {tagColor, TagDot} from '../Tags';
 import {resolveItemMetadata} from './hooks/layoutItemUtils';
 import {useLayoutItemContextMenu} from './hooks/useLayoutItemContextMenu';
-import {useSidebarLayout, useLayouts} from './hooks/useLayouts';
+import {useLayouts, useSidebarLayout} from './hooks/useLayouts';
 import {LibrarySwitcher} from './LibrarySwitcher';
 import {SidebarItem} from './SidebarItem';
 import {SidebarSection} from './SidebarSection';
-import {SpacesSection} from '../Spaces/SpacesSection';
 
 interface SidebarProps {
 	isPreviewActive?: boolean;
@@ -121,7 +122,13 @@ function isSeededDestination(item: LayoutItemType): boolean {
 	return 'Collection' in type && type.Collection.slug === 'screenshots';
 }
 
-function StoredItem({item, layoutId}: {item: LayoutItemType; layoutId: string}) {
+function StoredItem({
+	item,
+	layoutId
+}: {
+	item: LayoutItemType;
+	layoutId: string;
+}) {
 	const {loadPreferencesForLayoutItem} = useExplorer();
 	const {icon, label, path} = resolveItemMetadata(item);
 	const contextMenu = useLayoutItemContextMenu({item, path, layoutId});
@@ -210,7 +217,8 @@ export function Sidebar({
 	const {data: layoutsData} = useLayouts();
 	const layouts = layoutsData?.layouts;
 	const currentLayout =
-		layouts?.find((layout) => layout.id === currentLayoutId) ?? layouts?.[0];
+		layouts?.find((layout) => layout.id === currentLayoutId) ??
+		layouts?.[0];
 	const {data: layout} = useSidebarLayout(currentLayout?.id ?? null);
 
 	const {data: systemFoldersData} = useLibraryQuery({
@@ -219,6 +227,10 @@ export function Sidebar({
 	});
 	const systemFolders = systemFoldersData?.folders ?? [];
 
+	const {data: cloudVolumes} = useLibraryQuery(
+		{type: 'volumes.list', input: {filter: 'TrackedOnly'}},
+		{enabled: platform.platform === 'web', refetchInterval: 15_000}
+	);
 	const {data: sourcesData} = useLibraryQuery({
 		type: 'sources.list',
 		input: {data_type: null}
@@ -260,8 +272,7 @@ export function Sidebar({
 		{staleTime: 30_000}
 	);
 	const extensionViews = (extensionsData?.extensions ?? []).flatMap(
-		(extension) =>
-			extension.views.map((view) => ({extension, view}))
+		(extension) => extension.views.map((view) => ({extension, view}))
 	);
 
 	const deviceSlug = devicesData?.find((device) => device.is_current)?.slug;
@@ -316,7 +327,10 @@ export function Sidebar({
 	};
 
 	const occupiedPlaceRoutes = useMemo(
-		() => new Set(systemFolders.map((folder) => routeForPath(folder.sd_path))),
+		() =>
+			new Set(
+				systemFolders.map((folder) => routeForPath(folder.sd_path))
+			),
 		[systemFolders]
 	);
 	const visibleSources = sources.filter(
@@ -444,6 +458,48 @@ export function Sidebar({
 						</SidebarSection>
 
 						<SpacesSection deviceSlug={deviceSlug} />
+						{platform.platform === 'web' && (
+							<SidebarSection title="Cloud connections">
+								<CloudConnectionsButton />
+								{(cloudVolumes?.volumes ?? [])
+									.filter(
+										(volume) =>
+											volume.volume_type === 'Cloud' &&
+											volume.cloud_identifier
+									)
+									.map((volume) => {
+										if (!volume.cloud_identifier) return null;
+										const service =
+											volume.mount_point.split('://')[0];
+										if (service !== 's3' && service !== 'gdrive' && service !== 'onedrive') return null;
+										const path: SdPath = {
+											Cloud: {
+												service,
+												identifier:
+													volume.cloud_identifier,
+												path: ''
+											}
+										};
+										return (
+											<SidebarItem
+												key={volume.id}
+												id={`cloud-${volume.id}`}
+												label={
+													volume.display_name ??
+													volume.name
+												}
+												icon={HardDrives}
+												href={routeForPath(path)}
+												tone={
+													volume.is_mounted
+														? 'default'
+														: 'muted'
+												}
+											/>
+										);
+									})}
+							</SidebarSection>
+						)}
 
 						{hasPlaces && (
 							<SidebarSection title="Places">

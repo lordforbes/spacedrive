@@ -1,0 +1,79 @@
+name: DA Debian browser server
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/debian-cloud-server]
+    paths:
+      - 'apps/server/**'
+      - 'apps/web/**'
+      - 'packages/interface/**'
+      - 'packages/ts-client/**'
+      - 'core/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'deploy/debian/**'
+      - 'scripts/fork/*dependency-notices.py'
+      - '.github/workflows/da-debian-server.yml'
+permissions:
+  contents: read
+concurrency:
+  group: da-debian-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Debian x86-64 server
+        run: docker build --platform linux/amd64 --build-arg SD_GIT_SHA="$GITHUB_SHA" --build-arg CARGO_BUILD_JOBS=3 --build-arg RUN_TESTS=1 -f deploy/debian/Dockerfile -t spacedrive-da:verify .
+      - name: Verify authenticated server startup
+        run: |
+          docker run -d --name sd-da-verify --read-only --tmpfs /tmp -p 127.0.0.1:18080:8080 -e SD_AUTH=fixture:ci-disposable-only -e SD_PUBLIC_URL=http://localhost:18080 spacedrive-da:verify
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail --user fixture:ci-disposable-only http://127.0.0.1:18080/health; then break; fi
+            sleep 1
+          done
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/health)" = 401
+          curl --fail --silent --user fixture:ci-disposable-only http://127.0.0.1:18080/ > /tmp/browser-index.html
+          test -s /tmp/browser-index.html
+          python3 - <<'PYTEST'
+          import json,base64,urllib.request,urllib.error
+          base='http://localhost:18080'
+          auth='Basic '+base64.b64encode(b'fixture:ci-disposable-only').decode()
+          def request(path,payload=None,origin=base):
+              data=json.dumps(payload).encode() if payload is not None else None
+              req=urllib.request.Request(base+path,data=data,headers={'Authorization':auth,'Content-Type':'application/json','Origin':origin})
+              with urllib.request.urlopen(req) as response:return response.read()
+          libraries=json.loads(request('/rpc',{'Query':{'method':'query:libraries.list','library_id':None,'payload':{'include_stats':False},'device':None}}))['JsonOk']
+          assert libraries
+          library=libraries[0]['id']
+          try:request('/cloud/setup',{'library_id':library},'https://foreign.example')
+          except urllib.error.HTTPError as error:assert error.code==403
+          else:raise AssertionError('Foreign setup origin accepted')
+          setup=json.loads(request('/cloud/setup',{'library_id':library}))['url']
+          assert setup.startswith('/cloud/setup/')
+          assert b'Cloud connections' in request(setup)
+          connections=json.loads(request(setup+'/connections'))
+          assert connections['server_mode'] and not connections['connections']
+          print('Authenticated browser setup and foreign-origin rejection passed')
+          PYTEST
+      - name: Package native binary, notices and service template
+        run: |
+          mkdir -p artifact
+          docker cp sd-da-verify:/usr/local/bin/sd-server artifact/sd-server
+          docker cp sd-da-verify:/usr/share/doc/spacedrive-da artifact/notices
+          cp deploy/debian/spacedrive-da.service deploy/debian/install-native.sh artifact/
+          cp deploy/debian/README.md artifact/README.md
+          printf '%s\n' "$GITHUB_SHA" > artifact/source-revision.txt
+          cd artifact
+          sha256sum sd-server > SHA256SUMS
+          tar -czf ../spacedrive-da-debian-amd64.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spacedrive-da-debian-amd64
+          path: spacedrive-da-debian-amd64.tar.gz
+          retention-days: 1
+      - name: Show server logs on failure
+        if: failure()
+        run: docker logs sd-da-verify || true

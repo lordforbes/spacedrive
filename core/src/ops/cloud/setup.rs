@@ -50,6 +50,12 @@ impl LibraryAction for CloudSetupAction {
 		library: Arc<Library>,
 		context: Arc<CoreContext>,
 	) -> Result<Self::Output, ActionError> {
+		let public_url = std::env::var("SD_PUBLIC_URL")
+			.ok()
+			.filter(|value| !value.trim().is_empty())
+			.map(|url| validate_public_url(&url))
+			.transpose()
+			.map_err(|_| ActionError::InvalidInput("Invalid server public URL".into()))?;
 		let permit = SETUPS
 			.get_or_init(|| Arc::new(Semaphore::new(4)))
 			.clone()
@@ -71,11 +77,12 @@ impl LibraryAction for CloudSetupAction {
 			context,
 			library,
 			port,
+			public_url,
 			key: CsrfToken::new_random().secret().clone(),
 			pending: Mutex::new(None),
 			finish: Mutex::new(Some(finish_sender)),
 		});
-		let url = state.home();
+		let url = state.loopback_home();
 		let router = Router::new()
 			.route("/s/:key", get(index))
 			.route("/s/:key/connections", get(connections))
@@ -108,6 +115,7 @@ struct Setup {
 	context: Arc<CoreContext>,
 	library: Arc<Library>,
 	port: u16,
+	public_url: Option<url::Url>,
 	key: String,
 	pending: Mutex<Option<Attempt>>,
 	finish: Mutex<Option<oneshot::Sender<()>>>,
@@ -129,6 +137,12 @@ struct ClientConfig {
 }
 impl Setup {
 	fn home(&self) -> String {
+		if let Some(base) = &self.public_url {
+			return format!("{}cloud/setup/{}", base, self.key);
+		}
+		self.loopback_home()
+	}
+	fn loopback_home(&self) -> String {
 		format!("http://localhost:{}/s/{}", self.port, self.key)
 	}
 	fn valid(&self, key: &str, headers: &HeaderMap, post: bool) -> bool {
@@ -159,12 +173,20 @@ impl Setup {
 			let value: Value = serde_json::from_slice(&bytes).map_err(|_| {
 				"The administrator's OAuth client configuration is invalid".to_string()
 			})?;
-			let value = value.get("installed").unwrap_or(&value).clone();
+			let value = if self.public_url.is_some() {
+				value.get("web").ok_or_else(|| {
+					"This server needs a web OAuth client configuration".to_string()
+				})?
+			} else {
+				value.get("installed").unwrap_or(&value)
+			}
+			.clone();
 			let config: ClientConfig = serde_json::from_value(value).map_err(|_| {
 				"The administrator's OAuth client configuration is incomplete".to_string()
 			})?;
 			if config.client_id.is_empty()
-				|| (provider == CloudServiceType::GoogleDrive && config.client_secret.is_empty())
+				|| ((provider == CloudServiceType::GoogleDrive || self.public_url.is_some())
+					&& config.client_secret.is_empty())
 			{
 				return Err("The administrator's OAuth client configuration is incomplete".into());
 			}
@@ -172,6 +194,23 @@ impl Setup {
 		}
 		Err("This provider needs its administrator OAuth configuration installed first".into())
 	}
+}
+
+/// A server's callback origin is administrator configuration, never request headers.
+pub fn validate_public_url(value: &str) -> Result<url::Url, &'static str> {
+	let url = url::Url::parse(value).map_err(|_| "Invalid public URL")?;
+	let loopback = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+	if (url.scheme() != "https" && !(loopback && url.scheme() == "http"))
+		|| url.host_str().is_none()
+		|| !url.username().is_empty()
+		|| url.password().is_some()
+		|| url.path() != "/"
+		|| url.query().is_some()
+		|| url.fragment().is_some()
+	{
+		return Err("Use an HTTPS origin, or HTTP loopback for local testing");
+	}
+	Ok(url)
 }
 fn valid_headers(headers: &HeaderMap, port: u16, post: bool) -> bool {
 	let host = headers
@@ -242,7 +281,7 @@ async fn connections(
 	}
 	let volumes = state.context.volume_manager.get_all_volumes().await;
 	let connected:Vec<_>=volumes.iter().filter(|volume|volume.library_id==Some(state.library.id())&&direct_config(volume.cloud_config.as_ref())).map(|volume|json!({"fingerprint":volume.fingerprint.0,"name":volume.name,"service":volume.parse_cloud_identity().map(|(service,_)|service.scheme())})).collect();
-	Json(json!({"connections":connected,"google_available":state.client(CloudServiceType::GoogleDrive).await.is_ok(),"microsoft_available":state.client(CloudServiceType::OneDrive).await.is_ok()})).into_response()
+	Json(json!({"server_mode":state.public_url.is_some(),"connections":connected,"google_available":state.client(CloudServiceType::GoogleDrive).await.is_ok(),"microsoft_available":state.client(CloudServiceType::OneDrive).await.is_ok()})).into_response()
 }
 #[derive(Deserialize)]
 struct S3Input {
@@ -348,7 +387,17 @@ async fn oauth_start(
 	}
 	let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
 	let csrf = CsrfToken::new_random();
-	let redirect = if provider == CloudServiceType::GoogleDrive {
+	let redirect = if let Some(base) = &state.public_url {
+		format!(
+			"{}oauth/{}/callback",
+			base,
+			if provider == CloudServiceType::GoogleDrive {
+				"google"
+			} else {
+				"microsoft"
+			}
+		)
+	} else if provider == CloudServiceType::GoogleDrive {
 		format!("http://127.0.0.1:{}/oauth/google/callback", state.port)
 	} else {
 		format!("http://localhost:{}/oauth/microsoft/callback", state.port)
@@ -522,6 +571,22 @@ async fn remove(
 #[cfg(test)]
 mod tests {
 	use super::*;
+	#[test]
+	fn cloud_server_callbacks_require_a_trusted_origin() {
+		assert!(validate_public_url("https://files.example").is_ok());
+		assert!(validate_public_url("http://localhost:8080").is_ok());
+		for origin in [
+			"http://files.example",
+			"http://10.0.0.1",
+			"https://user:secret@files.example",
+			"https://files.example/path",
+			"https://files.example/?redirect=elsewhere",
+			"https://files.example/#fragment",
+		] {
+			assert!(validate_public_url(origin).is_err());
+		}
+	}
+
 	#[test]
 	fn cloud_setup_rejects_foreign_hosts_and_cross_origin_posts() {
 		let mut headers = HeaderMap::new();

@@ -1,0 +1,30 @@
+[Unit]
+Description=Spacedrive DA browser server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=spacedrive-da
+Group=spacedrive-da
+EnvironmentFile=/etc/spacedrive-da/server.env
+Environment=SD_HOST=127.0.0.1
+Environment=PORT=8080
+Environment=SD_P2P=false
+Environment=SD_INDEX_DEFAULT_SOURCES=false
+Environment=XDG_CACHE_HOME=/var/lib/spacedrive-da/cache
+ExecStart=/opt/spacedrive-da/bin/sd-server
+WorkingDirectory=/var/lib/spacedrive-da
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/spacedrive-da
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

@@ -1,4 +1,4 @@
-import type { Platform } from "@sd/interface/platform";
+import type { Platform } from "@sd/interface";
 
 /**
  * Web platform implementation for Spacedrive server
