@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM = "628114d17c1789bdcccabf1991c5f14793d921a4"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 
 def run(*args):
@@ -60,13 +60,13 @@ def main():
         shutil.copy2(ROOT / name, resources / name)
     shutil.copy2(ROOT / "docs/fork/USING-THE-MAC-PREVIEW.md", resources / "PREVIEW.md")
     shutil.copytree(args.notices, resources / "ThirdPartyLicenses")
-    shutil.copy2(ROOT / "docs/fork/RELEASE-0.2.1.md", resources / "RELEASE-NOTES.md")
+    shutil.copy2(ROOT / "docs/fork/RELEASE-0.2.2.md", resources / "RELEASE-NOTES.md")
     revision = run("git", "rev-parse", "HEAD")
     info = dict(
         CFBundleName="Spacedrive DA Preview", CFBundleDisplayName="Spacedrive DA Preview",
         CFBundleIdentifier="com.digitalass.spacedrive", CFBundleExecutable="spacedrive-native",
         CFBundleIconFile="icon", CFBundlePackageType="APPL",
-        CFBundleShortVersionString=VERSION, CFBundleVersion="4", SDNativeSha=revision[:8],
+        CFBundleShortVersionString=VERSION, CFBundleVersion="5", SDNativeSha=revision[:8],
         LSMinimumSystemVersion="13.0", NSHighResolutionCapable=True,
         NSDesktopFolderUsageDescription="Browse folders you choose to add to your library.",
         NSDocumentsFolderUsageDescription="Browse folders you choose to add to your library.",

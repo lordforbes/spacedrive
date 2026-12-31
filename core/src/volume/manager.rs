@@ -1099,14 +1099,14 @@ impl VolumeManager {
 			}
 		};
 
-		// Check cache first (use canonical path for cache key)
-		{
-			let cache = self.path_cache.read().await;
-			if let Some(fingerprint) = cache.get(&canonical_path) {
-				let volumes = self.volumes.read().await;
-				if let Some(volume) = volumes.get(fingerprint) {
-					return Some(volume.clone());
-				}
+		// Check cache first (use canonical path for cache key).
+		// Lock order in this file: `volumes`, then a cache. So the cache is let
+		// go before the list is asked for; a refresh holds the list and waits
+		// for the cache, and holding it here would stop both for ever.
+		let cached = self.path_cache.read().await.get(&canonical_path).cloned();
+		if let Some(fingerprint) = cached {
+			if let Some(volume) = self.volumes.read().await.get(&fingerprint) {
+				return Some(volume.clone());
 			}
 		}
 
@@ -1441,32 +1441,36 @@ impl VolumeManager {
 		// Construct the mount point string (e.g., "s3://my-bucket")
 		let mount_point_key = format!("{}://{}", service.scheme(), identifier);
 
-		// Check cache first for O(1) lookup
-		{
-			let mount_point_cache = self.mount_point_cache.read().await;
-			if let Some(fingerprint) = mount_point_cache.get(&mount_point_key) {
-				let volumes = self.volumes.read().await;
-				if let Some(volume) = volumes.get(fingerprint) {
-					return Some(volume.clone());
-				}
+		// Check cache first for O(1) lookup. The cache is let go before the
+		// list is asked for: see `volume_for_path`.
+		let cached = self
+			.mount_point_cache
+			.read()
+			.await
+			.get(&mount_point_key)
+			.cloned();
+		if let Some(fingerprint) = cached {
+			if let Some(volume) = self.volumes.read().await.get(&fingerprint) {
+				return Some(volume.clone());
 			}
 		}
 
 		// Cache miss - fall back to scanning (for volumes added before cache was implemented)
 		let volumes = self.volumes.read().await;
-		volumes.values().find_map(|volume| {
-			if let Some((vol_service, vol_id)) = volume.parse_cloud_identity() {
-				if vol_service == service && vol_id == identifier {
-					// Update cache for next time
-					let mount_point_key = format!("{}://{}", service.scheme(), identifier);
-					let mut mount_point_cache = self.mount_point_cache.blocking_write();
-					mount_point_cache.insert(mount_point_key, volume.fingerprint.clone());
-
-					return Some(volume.clone());
-				}
-			}
-			None
-		})
+		let volume = volumes
+			.values()
+			.find(|volume| {
+				volume
+					.parse_cloud_identity()
+					.is_some_and(|(found, id)| found == service && id == identifier)
+			})?
+			.clone();
+		// Update cache for next time
+		self.mount_point_cache
+			.write()
+			.await
+			.insert(mount_point_key, volume.fingerprint.clone());
+		Some(volume)
 	}
 
 	/// Ensure mount point is unique by appending -2, -3, etc. if needed
@@ -2542,6 +2546,118 @@ mod tests {
 			.same_volume(&PathBuf::from("/path1"), &PathBuf::from("/path2"))
 			.await;
 		assert!(!same);
+	}
+
+	fn manager_with(volume: &Volume) -> Arc<VolumeManager> {
+		let manager = Arc::new(VolumeManager::new(
+			Uuid::new_v4(),
+			VolumeDetectionConfig::default(),
+			create_test_events(),
+		));
+		manager
+			.volumes
+			.try_write()
+			.unwrap()
+			.insert(volume.fingerprint.clone(), volume.clone());
+		manager
+	}
+
+	/// A disk refresh takes the volume list, then a cache. A lookup that keeps
+	/// the cache while it waits for the list locks both out for ever: every
+	/// later volume query then hangs until the daemon restarts.
+	#[tokio::test]
+	async fn a_path_lookup_during_a_refresh_does_not_hold_the_cache() {
+		let dir = tempfile::tempdir().unwrap();
+		let path = dir.path().canonicalize().unwrap();
+		let volume = Volume::new(
+			Uuid::new_v4(),
+			VolumeFingerprint("disk".into()),
+			"disk".into(),
+			path.clone(),
+		);
+		let manager = manager_with(&volume);
+		manager
+			.path_cache
+			.write()
+			.await
+			.insert(path.clone(), volume.fingerprint.clone());
+
+		let refresh = manager.volumes.write().await;
+		let lookup = tokio::spawn({
+			let manager = manager.clone();
+			async move { manager.volume_for_path(&path).await }
+		});
+		tokio::time::sleep(Duration::from_millis(100)).await;
+		let cache = tokio::time::timeout(Duration::from_secs(2), manager.path_cache.write()).await;
+		assert!(
+			cache.is_ok(),
+			"the lookup holds the cache the refresh needs"
+		);
+		drop((cache, refresh));
+		assert_eq!(
+			lookup.await.unwrap().unwrap().fingerprint,
+			volume.fingerprint
+		);
+	}
+
+	/// The same order for cloud volumes: registering one takes the list first.
+	#[tokio::test]
+	async fn a_cloud_lookup_during_a_registration_does_not_hold_the_cache() {
+		use crate::volume::backend::CloudServiceType;
+		let volume = Volume::new(
+			Uuid::new_v4(),
+			VolumeFingerprint("bucket".into()),
+			"bucket".into(),
+			PathBuf::from("s3://bucket"),
+		);
+		let manager = manager_with(&volume);
+		manager
+			.mount_point_cache
+			.write()
+			.await
+			.insert("s3://bucket".into(), volume.fingerprint.clone());
+
+		let registration = manager.volumes.write().await;
+		let lookup = tokio::spawn({
+			let manager = manager.clone();
+			async move {
+				manager
+					.find_cloud_volume(CloudServiceType::S3, "bucket")
+					.await
+			}
+		});
+		tokio::time::sleep(Duration::from_millis(100)).await;
+		let cache =
+			tokio::time::timeout(Duration::from_secs(2), manager.mount_point_cache.write()).await;
+		assert!(
+			cache.is_ok(),
+			"the lookup holds the cache the registration needs"
+		);
+		drop((cache, registration));
+		assert!(lookup.await.unwrap().is_some());
+	}
+
+	/// A cloud volume that is not in the cache yet is found, and cached. A
+	/// blocking lock here panics on a runtime thread.
+	#[tokio::test]
+	async fn a_cloud_volume_outside_the_cache_is_found_and_cached() {
+		use crate::volume::backend::CloudServiceType;
+		let volume = Volume::new(
+			Uuid::new_v4(),
+			VolumeFingerprint("bucket".into()),
+			"bucket".into(),
+			PathBuf::from("s3://bucket"),
+		);
+		let manager = manager_with(&volume);
+		let found = manager
+			.find_cloud_volume(CloudServiceType::S3, "bucket")
+			.await;
+		assert_eq!(found.unwrap().fingerprint, volume.fingerprint);
+		assert!(manager
+			.mount_point_cache
+			.read()
+			.await
+			.contains_key("s3://bucket"));
 	}
 
 	/// A source tracked from a canonicalized path keeps its volume anchor.
