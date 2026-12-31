@@ -100,7 +100,11 @@ restore saved account credentials and the catalog.
 
 The Mac 0.2.1 backend has browsed the live OneDrive account through periodic
 physical refresh, including cursor paging and child folders with zero object
-fetches. Server bridge origin/header/cache tests and the production web build
-have passed during development. Final asynchronous-open integration, native
-Debian runtime, authenticated browser acceptance and web-provider sign-in are
-tracked in PROJECT_STATUS.md; do not infer them from build success alone.
+fetches. Debian x86-64 CI passed four gateway tests, four cloud integration
+checks and 26 wire checks. The native package from `0f3df6f` is installed on the
+owner's Debian target. Authentication, unauthenticated rejection, embedded UI,
+restart persistence, private permissions, web OAuth callbacks/PKCE/cancellation,
+and disposable S3 metadata/ticket/download/range acceptance passed there.
+Idle memory after these checks was about 35 MiB; large-index capacity remains
+unmeasured. The Cloudflare Tunnel connection and real web-account consent are
+still pending. An installed preview is not evidence of live provider sign-in.

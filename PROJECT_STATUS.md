@@ -2,54 +2,33 @@
 
 ## Independent DA fork work
 
-Version 0.2.0 is installed as an optimized, ad-hoc signed Apple Silicon cloud
-preview. The previous 0.1.1 app and matching data are retained privately for
-rollback. The earlier local-folder and authenticated SMB evidence is retained in
-[the original release gates](docs/fork/mac-storage-release.md).
+Version 0.2.1 is installed as an optimized, ad-hoc signed Apple Silicon cloud
+preview, built from `2ecc3e1`. The previous 0.1.1 and 0.2.0 apps and private data
+backups remain available for rollback. The earlier local-folder and authenticated
+SMB evidence is retained in [the original release gates](docs/fork/mac-storage-release.md).
 
-Active branch `feature/direct-cloud-connections` builds on `5a0caa0416c7`.
-Version 0.2.0 implements direct, read-only Google Drive, OneDrive, R2 and
-S3-compatible connections. Metadata browsing does not sync accounts or download
-object contents/thumbnails. OAuth setup uses PKCE, state validation and an
-expiring local callback server; encrypted credentials and rotated refresh tokens
-persist daemon-side. Connections have independent UUID identities. Explicit
-file opening uses a bounded private cache, or Google's web viewer for native
-documents. NAS continues to use macOS mounting and the existing folder picker.
+Branch `feature/direct-cloud-connections` provides direct, read-only Google
+Drive, OneDrive, R2 and S3 connections. Metadata browsing does not sync accounts
+or download object contents. Explicit file opening uses a bounded private cache,
+or Google's viewer for native documents. OAuth uses PKCE, state validation and
+an expiring local callback server; encrypted credentials and refresh-token
+rotation persist daemon-side. Private client configurations are outside source
+and bundles. No live R2/S3 keys have been supplied.
 
-DA-owned Google and Microsoft registrations exist, and both administrator
-sign-ins are complete. Private client configurations are outside source and
-bundles. Microsoft's public native registration accepts business and personal
-accounts without a client secret or tenant-wide file consent. Google Drive API
-enablement is awaiting the owner's explicit acceptance of the terms on its
-console page. No real provider account has yet completed this app's delegated
-consent. No live R2/S3 keys have been supplied.
+Mac verification: 188 native tests passed, three pre-existing ignored; 26 wire
+checks passed; 19 core cloud tests passed, one live S3 test ignored; three final
+direct-backend tests and four real setup/server/S3 integration checks passed.
+Local-source acceptance, native lint, core lint, generated types, optimized
+packaging, signatures, archive checks and private-secret exclusion passed.
+The separate preview requires macOS 13 and Apple Silicon. No binary has been
+published externally. See [cloud release gates](docs/fork/direct-cloud-connections.md).
 
-Observed verification: 188 native tests passed, three pre-existing ignored;
-26 wire-contract tests passed; 19 core cloud tests passed, one live S3 test
-ignored; all three final direct-backend tests passed. The real setup/server/S3
-integration passed (four checks including helper tests), as did the existing
-local-source acceptance against the updated debug daemon. TypeScript regeneration,
-format checks, native lint and final core lint passed. Optimized daemon packaging
-and installed-app acceptance passed. Both binaries are arm64 with a macOS 13.0
-minimum. Deep signature verification, archive CRC/SHA-256, executable hashes and
-private-secret exclusion passed. The installed Cloud connections button launches
-the loopback page; the R2 preset and endpoint derivation were verified in the UI.
-The optimized daemon passed the local-source/restart acceptance. Its build commit
-and sealed bundle provenance are `a51d6bf`; the artifact is under
-`dist/release-0.2.0`. No binary has been published externally. Microsoft delegated
-consent is prepared for the owner account, awaiting explicit acceptance with
-organisation-wide consent unchecked. Google API terms approval is still pending. The integration fixture is
-not evidence of live Google, Microsoft, R2 or third-party S3 account access.
-See [cloud implementation and release gates](docs/fork/direct-cloud-connections.md).
-
-Live follow-up: the owner approved Google Drive API enablement and Microsoft
-account-only consent. Drive API is enabled; Microsoft token exchange and initial
-metadata validation succeeded. Subsequent live browsing exposed physical refresh
-removing cloud adapters from memory. The 0.2.1 fix excludes cloud volumes from disk
-absence reconciliation while retaining normal NAS/external removal; regression
-verification and replacement packaging are in progress. Google account-level
-read consent is prepared under the existing shared MailCraft project branding,
-awaiting the owner's separate approval. No Google account token has been issued.
+Google Drive API is enabled; the console confirms Standard Tier. Microsoft
+account-only consent succeeded without organisation-wide consent. Installed
+0.2.1 retains cloud adapters through physical disk refresh; live OneDrive
+metadata browsing, cursor paging and child navigation survive that refresh and
+a cold restart without object-content downloads. The old Mac Google grant is
+superseded by the server flow; no Google file-access token was issued.
 
 ## Debian browser-server work (active)
 
@@ -71,16 +50,31 @@ passed, including queued file preparation and cross-library isolation. Generated
 TypeScript and the production web build pass. Interface type checking reports
 the same 841 baseline diagnostics with no additional diagnostics. A Debian ARM64
 prototype passed authenticated startup, setup and foreign-origin rejection; the
-final x86-64 package and deployment verification remain in progress.
+final x86-64 package passed CI and is installed from `0f3df6f`.
+Linux release checks passed: four gateway tests, four cloud integration checks
+and 26 wire-contract tests. The Debian service is enabled, runs under its
+dedicated unprivileged account, and listens on loopback. Authentication,
+unauthenticated rejection, embedded UI, restart persistence and private file
+permissions passed. Runtime OAuth checks confirmed both web clients, exact
+HTTPS callbacks, PKCE and single-use cancellation without account grants.
+A disposable S3 fixture passed metadata-only browsing, asynchronous preparation,
+authenticated downloads and byte ranges, then disconnected. Idle memory after
+acceptance was about 35 MiB; large-index capacity remains unmeasured.
 
 The Mac lifecycle fix is installed as 0.2.1. Live OneDrive metadata browsing,
 cursor paging, child navigation, read-only status and survival
 through physical refresh passed without file-content downloads. The original
 0.1.1 and 0.2.0 app/data backups remain private. Google API is enabled and the
 console confirms Standard Tier. The old Mac Google-consent question is superseded
-by the server web flow; no Google file-access grant was accepted. The final
-Cloudflare Tunnel HTTPS hostname is still needed for web OAuth registration.
-No server application, network, tunnel or Proxmox settings have been changed.
+by the server web flow; no Google file-access grant was accepted. The owner supplied a final
+HTTPS hostname and chose a tunnel connector on Debian. Separate Google and
+Microsoft web registrations were created after explicit approval; their private
+client configurations are installed privately outside Git on Debian. Microsoft's server
+secret expires 2027-06-28. No server-account file consent has been granted.
+The public address returned HTTP 502 at the last check. No Cloudflare connector
+is active on Debian yet; the owner will connect the tunnel to loopback port
+8080. Tunnel connection and real web-account consent remain external acceptance
+gates. Network, tunnel and Proxmox settings have not been changed.
 See deploy/debian/README.md for configuration, data boundaries and remaining gates.
 
 The upstream historical register follows.
